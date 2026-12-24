@@ -64,7 +64,7 @@ export function createCoach(g: Game): CoachPlus {
   function tick(dt: number) {
     f.tick(dt); if (!f.drive && !f.walk) return; for (const k in news) news[k as keyof News] += dt; other -= dt;
     if (g.view !== view) { if (g.view !== 'walk' && view !== 'walk') did.add('camera'); view = g.view; }
-    for (const L of lessons) if (!H['ok:' + L.id] && (did.has(L.id) || L.done?.())) { mark('ok:' + L.id); did.delete(L.id); }
+    if (!g.bus.hold) for (const L of lessons) if (!H['ok:' + L.id] && (did.has(L.id) || L.done?.())) { mark('ok:' + L.id); did.delete(L.id); }
     tow(dt); reveal(dt); later(); if (g.bus.hold) hush = Math.max(hush, f.T + 0.6); // being moved somewhere: black screen
     // some things she says at once; the card follows only if that was not enough
     for (const L of lessons) if (L.early) { const n = early.get(L.id) ?? 0; if (!open(L) && cur?.L !== L) { if (n) early.set(L.id, 0); } else if (n < 9) { const m = n + dt; early.set(L.id, m > 0.9 ? 9 : m); if (m > 0.9 && f.T > hush && !(spoke.has(L.id) && !L.hold)) { spoke.add(L.id); mei.say(L.say![0], L.say![1], () => L.when() && !H['ok:' + L.id]); } } }
@@ -78,7 +78,7 @@ export function createCoach(g: Game): CoachPlus {
   /** The bus cannot get out by itself: pushing for long without moving, or standing far from any road. */
   function tow(dt: number) {
     const b = g.bus; if (!towing) { if (f.drive && (b.stuck > 12 || f.jam > 20 || (f.wild > 25 && f.v < 1.5))) { towing = true; towS = 0; towX = b.x; towZ = b.z; towT = 25; } }
-    else { towT = f.jam > 0 || b.stuck > 1 || f.wild > 0 ? 25 : towT - dt; if (towT < 0 || !f.drive || (f.wild === 0 && Math.hypot(b.x - towX, b.z - towZ) > 7)) { towing = false; f.jam = 0; }
+    else { towT = f.jam > 0 || b.stuck > 1 || f.wild > 0 && f.v < 1.5 ? 25 : towT - dt; if (towT < 0 || !f.drive || Math.hypot(b.x - towX, b.z - towZ) > (f.wild ? 20 : 7)) { towing = false; f.jam = 0; } /* she drives again, also on grass */
       else if ((towS += dt) > 12 && g.input.device === 'touch') self.rescue(); } // no key to press there: she says it, then does it
     self.prompt = towing ? prompt : null;
   }

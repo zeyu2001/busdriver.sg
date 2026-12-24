@@ -21,6 +21,8 @@ try {
   ok('author on the menu', await js(`/Zayne.Zhang/.test(document.body.innerText)`));
   await press('.start'); await until('shift starts', `game.mode==='drive' && !!game.shift.route && !game.bus.hold`, 30000); await wait(1500); await pic('1-start'); ok('no author while driving', !(await js(`/Zayne/.test(document.body.innerText)`)));
 
+  if (await js(`!game.coach.tutorial`)) ok('a first shift teaches', false); await until('the first card says how to go', `/hold (this|the go pedal)/i.test(document.querySelector('.ns-hud .hint')?.innerText||'')`, 20000); await pic('1-hint');
+
   // the driver's seat
   if (touch) { const go = await box('.pedal.go'); await down(1, go); await until('go pedal drives', 'bus.speed>3'); const w = await box('.ns-touch .wheel'); await down(2, { x: w.x, y: w.y - w.r * 0.8 }); await move(2, { x: w.x + w.r * 0.7, y: w.y - w.r * 0.4 }); await wait(500); ok('wheel steers', Math.abs(await js('bus.steer??game.input.steer')) > 0.05, await js('game.input.steer')); await up(2); await up(1); const s = await box('.pedal.stop'); await down(3, s); await until('brake stops', 'Math.abs(bus.speed)<0.3', 12000); await up(3); }
   else { await p.keyboard.down('KeyW'); await until('W drives', 'bus.speed>3'); await p.keyboard.down('KeyD'); await wait(500); ok('D steers', Math.abs(await js('game.input.steer')) > 0.05, await js('game.input.steer')); await p.keyboard.up('KeyD'); await p.keyboard.up('KeyW'); await p.keyboard.down('KeyS'); await until('S brakes', 'bus.speed<0.3', 12000); await p.keyboard.up('KeyS'); if (await js('bus.speed<-0.2')) { await p.keyboard.down('Space'); await wait(900); await p.keyboard.up('Space'); } }

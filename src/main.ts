@@ -103,7 +103,7 @@ async function boot() {
   /** Put the running shift away, so that it can be picked up again from the title, also after the phone has closed the page. */
   const putAway = () => { const r = g.shift.route; if (!r) return; const s = g.shift.keep(); save.going = s ? { id: r.id, t: Date.now(), x: bus.x, z: bus.z, h: bus.heading, next: world.stops[r.stops[(s as { next: number }).next]].name, s } : undefined; };
   const begin = async (route: RouteDef | null, fly: boolean, half?: Going) => {
-    const from = intro.route, film = intro.stop();
+    const from = intro.route, film = intro.stop(); if (film) bus.place(bus.x, bus.z, bus.heading, bus.y); /* it was rolling for the camera: nobody has driven yet */
     if (!half && route) save.going = undefined; menus.hide(); wake(); g.law.reset(); g.pax.reset(); g.shift.stop(); g.view = g.view === 'walk' ? 'chase' : g.view; bus.setKind(save.equip.bus); const p = half ? ([half.x, half.z, half.h] as [number, number, number]) : route ?? from ? startAt((route ?? from)!) : null;
     if (p && (film || Math.hypot(p[0] - bus.x, p[1] - bus.z) > 30)) { setMode('drive'); await g.teleport(...p); } else { if (p) bus.place(...p); if (fly) cam.fly(4.2); setMode('drive'); }
     if (route) { g.shift.start(route, 0, half?.s); save.going = undefined; } input.setMode('drive', g.view);
