@@ -1,0 +1,61 @@
+// Paid jobs for free roam. Auntie Mei calls with one when it has been quiet for a while; the player takes it by driving to where it begins, and drops it by driving away. The five kinds are in jobs/.
+import type { Game, Jobs } from './api';
+import { charter } from './jobs/charter';
+import { express } from './jobs/express';
+import { Desk, KINDS, pick, type Draw, type Job, type Kind } from './jobs/kit';
+import { lost } from './jobs/lost';
+import { race } from './jobs/race';
+import { createRoads, type Roads } from './jobs/roads';
+import { tour } from './jobs/tour';
+
+const DRAW: Record<Kind, Draw> = { charter, lost, race, tour, express };
+const FIRST = 13, NEXT = [25, 38], BREATHER = [32, 46]; // seconds until the first call, after an offer nobody wanted, and after a job
+const YES = ['Good, good. I tell them you are coming.', 'Steady. I write your name down. In pen.', 'Okay, the job is yours. Drive like I am watching.'], AWAY = ['Wrong way, captain. Never mind, I give it to somebody else.', 'You go where? Okay, okay. Next time.'];
+
+/** For the testers: the job that runs, and a way to ask for one. */
+export interface JobsPlus extends Jobs { readonly desk: Desk | null; readonly roads: Roads; /** Seconds to the next call. */ readonly wait: number; /** Call with this kind now. False: no good place for it here. */ force(k: Kind): boolean; /** Drop everything. */ stop(): void; readonly kinds: Kind[]; /** What went wrong while a job was running. */ readonly errors: string[] }
+
+export function createJobs(g: Game): JobsPlus {
+  const roads = createRoads(g), old: { desk: Desk; t: number }[] = [], errors: string[] = []; let desk: Desk | null = null, job: Job | null = null, wait = FIRST, still = 0, gain = 0, idle = 0, aims: { x: number; z: number; near: number; best: number }[] = [], was: Kind | '' = '', goal: Desk['at'] = null, heard = -9, px = 0, pz = 0, on = false;
+  const between = (l: number[]) => l[0] + g.random() * (l[1] - l[0]);
+  /** A fresh start: nothing of ours is left anywhere. */
+  function wipe() { desk?.clear(); desk = job = null; for (const o of old) o.desk.clear(); old.length = 0; }
+  /** The job is over: its people may finish their walk while the next one is a while away. */
+  function close(next: number[]) { if (desk) { desk.phase = 'over'; desk.hush(); desk.mark(null); desk.blips.length = 0; desk.drop(); old.push({ desk, t: 0 }); } desk = job = null; wait = between(next); }
+
+  function call(k: Kind): boolean {
+    const d = new Desk(g, roads, k), j = DRAW[k](d); if (!j) { d.clear(); return false; }
+    desk = d; job = j; was = k; goal = null; gain = idle = 0; return true;
+  }
+  /** Places the job sends us to, with the distance at first and the closest so far. Made again when it sends us somewhere else; what was gained by then still counts. */
+  function targets(d: Desk) { const l = d.blips.length ? d.blips : [d.at!]; if (d.at === goal && l.length === aims.length) return; goal = d.at; aims = l.map(({ x, z }) => { const r = Math.hypot(x - g.bus.x, z - g.bus.z); return { x, z, near: r + gain, best: r }; }); }
+  /** Taken by getting closer, dropped by getting away from it. */
+  function choice(d: Desk, dt: number) {
+    if (!d.at || !d.early) return; targets(d); let lost = 1e9, r = 1e9, share = 0; gain = 0; for (const a of aims) { const m = Math.hypot(a.x - g.bus.x, a.z - g.bus.z); a.best = Math.min(a.best, m); r = Math.min(r, m); lost = Math.min(lost, m - a.best); gain = Math.max(gain, a.near - m); share = Math.max(share, 1 - m / a.near); }
+    if (d.phase === 'offer') { idle += dt * (Math.abs(g.bus.speed) < 0.5 ? 0.4 : 1); if (gain > 80 || share > 0.25 || r < 60) { d.phase = 'on'; d.mei(pick(g, YES)); d.hint(''); } else if (idle > 70 || lost > 220) { d.mei(job!.no); close(NEXT); } }
+    else if (d.phase === 'on' && (lost > 320 || d.t > (d.kind === 'lost' ? 600 : 330) /* the ah ma has her own clock */)) { d.mei(pick(g, AWAY)); close(NEXT); }
+  }
+
+  const self: JobsPlus = {
+    blips: [], roads, errors, kinds: KINDS, get desk() { return desk; }, get wait() { return wait; }, get busy() { return !!desk; }, get cup() { return !!desk?.cup; },
+    force(k) { if (g.mode !== 'drive' || g.shift.route) return false; wipe(); return call(k); }, stop: wipe,
+    update(dt) {
+      if (g.mode !== 'drive' || g.shift.route) { if (on) { on = false; wipe(); self.blips = NONE; } return; }
+      const b = g.bus, jump = Math.hypot(b.x - px, b.z - pz) > 30; px = b.x; pz = b.z; if (!on || jump) { wipe(); on = true; wait = FIRST; still = 0; return; } // put somewhere else: a new day
+      for (let i = old.length - 1; i >= 0; i--) { const o = old[i]; o.desk.step(dt); if ((o.t += dt) > 6 && (o.t > 45 || o.desk.cast.out)) { o.desk.clear(); old.splice(i, 1); } }
+      if (desk && job) {
+        try { choice(desk, dt); if (desk && desk.phase !== 'over') { job.step(dt); desk.step(dt); } } catch (e) { errors.push(String(e)); console.error('[jobs]', e); wipe(); wait = between(NEXT); }
+        if (desk?.phase === 'over') close(BREATHER); self.blips = desk?.blips ?? NONE; return;
+      }
+      // Quiet: nobody is after the bus, nothing is going on, and somebody is at the wheel
+      still = Math.abs(b.speed) > 0.5 ? 0 : still + dt; if (still < 25) wait -= dt; if (wait > 0 || g.time - heard < 3.5 /* one voice at a time */ || g.happen.current || g.traffic.chasing < Infinity || b.hold || g.coach.tutorial || g.view === 'walk') return;
+      const l = KINDS.filter((k) => k !== was); if (!call(pick(g, l))) wait = 1.5; // no place for that one here: another kind in a moment
+    },
+  };
+  g.events.on('say', () => { heard = g.time; });
+  // On foot the line on top belongs to somebody else, so ours goes at once and not a frame later
+  g.events.on('bus:exit', () => { if (!desk) return; const taken = desk.phase === 'on' && !desk.won; wipe(); wait = between(NEXT); if (taken) g.events.emit('say', { who: 'boss', line: 'You go for a walk? Okay, I tell them five minutes. Singapore five minutes.', from: 'radio' }); });
+  for (const e of ['shift:start', 'mode'] as const) g.events.on(e, () => { if (g.mode !== 'drive' || g.shift.route) { wipe(); on = false; } });
+  return self;
+}
+const NONE: Jobs['blips'] = [];

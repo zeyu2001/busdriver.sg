@@ -96,7 +96,7 @@ export function createCoach(g: Game): CoachPlus {
       const see = (k: keyof typeof seen, now: boolean) => { if (now && !seen[k]) { seen[k] = true; mark('see:' + k); } };
       see('minimap', !on || f.passed > 0 && f.left > 2.5 || f.passed > 1); see('route', f.passed > 0 && f.left > 8 || f.passed > 1); see('comfort', on && (news.brake < 2 && f.moved > 60 || f.passed > 0 && f.open > 0.5 || f.passed > 1)); see('radio', !!g.audio?.radio.on || cur?.L.id === 'radio');
     }
-    s.minimap = old || seen.minimap; s.route = old || seen.route; s.money = !fresh() && (old || seen.money || g.save.money > 0); s.radio = old || seen.radio; s.collect = !fresh() && (old || seen.collect); s.comfort = (old || seen.comfort) && (on || g.pax.aboard > 0);
+    s.minimap = old || seen.minimap; s.route = old || seen.route; s.money = !fresh() && (old || seen.money || g.save.money > 0); s.radio = old || seen.radio; s.collect = !fresh() && (old || seen.collect); s.comfort = (old || seen.comfort) && (on || g.pax.aboard > 0) || !!g.jobs?.cup;
   }
 
   /** The very first shift. Shifts begin 34 m before the first stop: fine for everybody but somebody who has never touched the pedals. */

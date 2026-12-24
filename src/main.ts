@@ -150,7 +150,7 @@ async function boot() {
       useT -= dt; const n = input.pressed('use') && useT <= 0 ? near() : null; if (n) { if (n !== g.foot.near) useT = 0.7; n.act(); input.spent('use'); } // what takes the place of 'Back to the road' needs a tap of its own
     }
     if (g.mode === 'title') intro.update(dt); if (!intro.rails) bus.update(dt); const f = intro.focus; if (f) { g.px = f.x; g.pz = f.z; } else if (g.view === 'walk') { g.px = g.me.x; g.pz = g.me.z; } else { g.px = bus.x; g.pz = bus.z; }
-    for (const k of ['shift', 'law', 'foot', 'traffic', 'peds', 'pax', 'happen', 'finds', 'coach'] as const) { try { g[k].update(dt, g); } catch (e) { report(k, e); } }
+    for (const k of ['shift', 'law', 'foot', 'traffic', 'peds', 'pax', 'happen', 'jobs', 'finds', 'coach'] as const) { try { g[k].update(dt, g); } catch (e) { report(k, e); } }
     captain.update(); fleet.update(dt, g); crowd.update(dt, g);
   };
   const reported = new Set<string>(); function report(k: string, e: unknown) { const m = k + ': ' + (e instanceof Error ? e.message : e); if (!reported.has(m)) { reported.add(m); console.error('system', k, e); } }
@@ -159,7 +159,7 @@ async function boot() {
     cam.update(dt); if (g.mode === 'title' && !cam.fix && intro.aim(camera)) { camera.getWorldDirection(dir); cam.yaw = Math.atan2(dir.x, dir.z); } camera.updateMatrixWorld(); const eager = stream.eager; stream.update(dt, g, eager && !playing ? g.px : camera.position.x * 0.3 + g.px * 0.7, eager && !playing ? g.pz : camera.position.z * 0.3 + g.pz * 0.7, cam.yaw);
     camera.getWorldDirection(dir); dir.y = 0; dir.normalize(); focus.set(g.px, 0, g.pz).addScaledVector(dir, 22); sky.focus(focus); mid.copy(bus.model.group.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0, 1.6, 0.35)); if (g.view === 'walk') sky.shelter(null); else sky.shelter(mid, half); if (farT > 0) { farT -= Math.max(dt, 0.016); if (farT <= 0) sky.refreshFarShadows(); } sky.update(dt, g);
     const a = g.audio; if (a) { const v = g.view === 'cockpit', H = cam.yaw; a.setListener(camera.position.x, camera.position.y, camera.position.z, H); g.voices?.setListener(camera.position.x, camera.position.y, camera.position.z, H); a.engineOn(playing && g.mode !== 'title'); a.setEngine({ rpm: (bus as unknown as { rpm(): number }).rpm(), load: bus.throttle, speed: bus.speed, retarder: bus.brake > 0.05 && bus.speed > 3 ? bus.brake : 0, electric: bus.kind === 'double', inside: v, wetRoad: g.env.wet }); a.setAmbience(ambience(v)); }
-    hudT -= dt; areaT -= dt; blipT -= dt; if (playing) { if (blipT <= 0) { blipT = 0.5; hud.setBlips([...(g.view === 'walk' ? [{ x: bus.x, z: bus.z, kind: 'bus', label: 'Your bus' }] : []), ...g.finds.blips, ...((g.foot as { blips?: typeof g.finds.blips }).blips ?? [])]); } hudState(); hud.update(st, dt); }
+    hudT -= dt; areaT -= dt; blipT -= dt; if (playing) { if (blipT <= 0) { blipT = 0.5; hud.setBlips([...(g.view === 'walk' ? [{ x: bus.x, z: bus.z, kind: 'bus', label: 'Your bus' }] : []), ...g.finds.blips, ...((g.foot as { blips?: typeof g.finds.blips }).blips ?? []), ...g.jobs.blips]); } hudState(); hud.update(st, dt); }
     renderer.info.reset(); if (playing) mirrors.update(scene, renderer); if (post) post.render(scene, camera); else renderer.render(scene, camera); if (saveT > 0) { saveT -= dt; if (saveT <= 0) writeSave(save); }
   }
   const amb = { green: 0, city: 0.5, water: 0, crowd: 0, hawker: 0, temple: 0, night: 0, rain: 0, inside: false }; let ambT = 0;

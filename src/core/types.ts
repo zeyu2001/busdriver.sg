@@ -134,7 +134,7 @@ export interface GameEvents {
   'collect': { set: string; id: string; name: string; have: number; of: number };
   'hint': { id: string; text: string; keys?: string; touch?: string; sticky?: boolean } ;
   'hint:clear': { id: string };
-  'objective': { text: string; sub?: string; x?: number; z?: number } | { text: '' };
+  'objective': { text: string; sub?: string; x?: number; z?: number; quiet?: boolean /* only the small line changed, a clock for example */ } | { text: '' };
   'shift:start': { route: RouteDef }; 'shift:end': { route: RouteDef; result: ShiftResult };
   'weather': { rain: number; what: 'clear' | 'cloudy' | 'drizzle' | 'storm' };
   'thunder': { dist: number };

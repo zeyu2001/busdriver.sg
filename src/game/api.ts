@@ -94,6 +94,8 @@ export interface Finds extends System { sets: AlbumSet[]; blips: Blip[] }
 export interface Coach extends System { tutorial: boolean; /** Show a hint once ever (or again when `again`). */ hint(id: string, text: string, keys?: string, touch?: string, again?: boolean): void }
 /** Random things that happen. */
 export interface Happen extends System { force(id: string): void; readonly current: string | null; /** Where a surprise is going on close ahead of the bus: worth a look. */ readonly spot?: { x: number; z: number } | null }
+/** Paid jobs in free roam. */
+export interface Jobs extends System { /** One is on offer or running: nobody else should suggest anything. */ readonly busy: boolean; /** The kopi cup counts now, without a shift. */ readonly cup: boolean; blips: Blip[] }
 export interface Objective { text: string; sub?: string; x?: number; z?: number }
 
 export interface Game extends Ctx {
@@ -103,7 +105,7 @@ export interface Game extends Ctx {
   input: Input; hud: Hud; menus: Menus; audio: Audio | null; voices: VoicePlayer | null;
   save: SaveData; persist(): void;
   bus: Bus; me: Me; fleet: Fleet; crowd: Crowd;
-  traffic: Traffic; peds: Peds; pax: Pax; shift: Shift; law: Law; foot: Foot; finds: Finds; coach: Coach; happen: Happen;
+  traffic: Traffic; peds: Peds; pax: Pax; shift: Shift; law: Law; foot: Foot; finds: Finds; coach: Coach; happen: Happen; jobs: Jobs;
   shop: ShopItem[]; places: Place[];
   /** Where the player is, driving or walking. */
   px: number; pz: number;

@@ -36,6 +36,7 @@ export function createSuggest(g: Game, f: Facts, mei: Mei) {
     drop,
     tick(dt: number, busy: boolean) {
       if (!f.drive && !f.walk) return; since += dt; talk += dt; quiet = busy || f.safe < 1 ? 0 : quiet + dt;
+      if (g.jobs?.busy) { drop(); hush(); return; } // a paid job is on offer or running
       if (mine) {
         if (g.objective !== mine) { mine = null; return; } // somebody else has something more important
         const s = place ? stall(place) : null; if (s) { mine.x = s.x; mine.z = s.z; } const d = Math.hypot(mine.x! - g.px, mine.z! - g.pz); far = Math.min(far, d); left -= dt; if (d < (f.walk ? 10 : 28) || d > far + 180 || left <= 0 || g.shift.route) drop(); return;
