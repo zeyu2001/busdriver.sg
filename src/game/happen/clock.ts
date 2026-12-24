@@ -6,7 +6,8 @@ import type { Game } from '../api';
 type What = 'clear' | 'cloudy' | 'drizzle' | 'storm';
 type Phase = 'fair' | 'build' | 'pour' | 'ease' | 'after';
 /** When a shift begins, where it is not simply "whatever time it is". */
-const START: Record<string, number> = { '106': 8 + 20 / 60, '67': 18 + 40 / 60, '133': 20.5, '170': 17 + 50 / 60, '147': 10.6, '36': 13.4, '16': 7.3, '100': 11.8 };
+/** When a shift of this service begins. */
+export const START: Record<string, number> = { '106': 8 + 20 / 60, '67': 18 + 40 / 60, '133': 20.5, '170': 17 + 50 / 60, '147': 10.6, '36': 13.4, '16': 7.3, '100': 11.8 };
 export const PACE = 1 / 120; // game hours per real second
 
 export interface Clock { update(dt: number, first: boolean): void; readonly phase: Phase; readonly storming: boolean; /** Jump to a phase, for tests. */ go(p: Phase, seconds?: number): void }

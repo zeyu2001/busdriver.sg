@@ -22,7 +22,7 @@ npm run preview    # http://localhost:5181, serves dist/
 | Camera, radio, map, photo | C, Q, M, P | camera; the rest under "..." |
 | Sprint, jump (on foot) | Shift, Space | running man, arrow |
 
-All eight services can be driven from the start: pick a number on the title screen, or **Change route** in the pause menu. Stars are kept per service.
+The title screen tours the city: every service has its own short film (`src/game/films.ts`), and picking a number plays that one. All eight services can be driven from the start: pick a number on the title screen, or **Change route** in the pause menu. Stars are kept per service.
 
 Leave in the middle of a shift, or lose the page on a phone, and the title screen offers **Continue shift** from the last stop.
 
@@ -49,6 +49,7 @@ Development builds have robots in the page: `robot.start('106')` drives a route 
 node tools/routes.mjs 106 147 36 67 133 16 100 170      # drives whole routes: bumps, stuck places, how well it stopped
 node tools/pacing.mjs 106                               # drives in real time and lists every stretch where nothing happens, and lines heard twice
 node tools/reach.mjs                                    # no browser: is every bus stop joined to the rest of the city for somebody on foot (about 2 minutes)
+node tools/films.mjs OUTDIR 106,133 [--phone] [--ui]    # pictures of the title films, three moments of every shot
 node tools/tour.mjs out.png "q=high&hour=9.5" 133:3300 147:2100   # pictures along the routes
 node tools/ev.mjs '/?free&mute&q=mid' out.png "game.sky.setHour(20)"   # run something in the page, take a picture
 ```

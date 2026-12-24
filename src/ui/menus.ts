@@ -28,11 +28,12 @@ export interface MenuData {
   save: SaveData; routes: RouteDef[]; stops: BusStop[]; sets: AlbumSet[]; shop: ShopItem[];
   onRoute(id: string): void; onBuy(i: ShopItem): void; onEquip(i: ShopItem): void; onTry?(i: ShopItem): void; onSettings(s: SaveData['settings']): void;
 }
-export interface TitleOptions { save: SaveData; onContinue(): void; onRoute(id: string): void; onFree(): void; next?: RouteDef; /** a shift that was put away half way */ going?: { route: RouteDef; stop: string } }
+export interface TitleOptions { save: SaveData; onContinue(): void; onRoute(id: string): void; onFree(): void; /** A service was touched: show it. */ onPick?(id: string): void; /** The service in the picture behind the menu. */ now?(): RouteDef | null; next?: RouteDef; /** a shift that was put away half way */ going?: { route: RouteDef; stop: string } }
 export interface PauseOptions { onResume(): void; onRestart?(): void; onRoute(id: string): void; onQuit(): void; note?: string }
 export interface Menus {
   setData(d: MenuData): void;
-  title(o: TitleOptions): void; routes(o?: { onBack?(): void }): void; results(r: ShiftResult, route: RouteDef, next: () => void, again: () => void, to?: RouteDef, roam?: () => void, quit?: () => void): void;
+  /** The picture behind the title went on to this service. */ tour(r: RouteDef): void; /** Hands are on the menu: leave it as it is. */ readonly busy: boolean;
+  title(o: TitleOptions): void; routes(o?: { onBack?(): void; onPick?(id: string): void }): void; results(r: ShiftResult, route: RouteDef, next: () => void, again: () => void, to?: RouteDef, roam?: () => void, quit?: () => void): void;
   pause(o: PauseOptions): void; album(o?: { onBack?(): void }): void; depot(o?: { onBack?(): void }): void; settings(o?: { onBack?(): void }): void;
   loading(p: number, tip: string): void; hide(): void; readonly open: string | null;
 }
@@ -91,14 +92,17 @@ export function createMenus(root: HTMLElement, events: EventBus, input: Input): 
   const defNext = () => data?.routes.find((r) => !data!.save.routes[r.id]?.stars) ?? data?.routes[0];
 
   let lastTitle: TitleOptions | null = null, lastPause: PauseOptions | null = null;
+  let turn: ((r: RouteDef) => void) | null = null, over = false, touched = 0; for (const t of ['pointerdown', 'pointermove', 'keydown'] as const) addEventListener(t, (e) => { if (t !== 'pointermove') touched = performance.now(); else over = (e as PointerEvent).pointerType === 'mouse' && !!(e.target as Element).closest?.('.foot'); }, { passive: true });
   function title(o: TitleOptions) {
-    lastTitle = o; if (data) data.save = o.save; pick = o.onRoute; const n = o.going?.route ?? o.next ?? defNext();
+    lastTitle = o; if (data) data.save = o.save; pick = o.onRoute; const n = o.going?.route ?? o.next ?? defNext(), first = o.now?.() ?? n;
     const go = (r?: RouteDef) => { const half = o.going && (!r || r === o.going.route); return `${r ? tile(r) : ''}<span class="tx"><b>${half ? 'Continue shift' : 'Start shift'}</b>${half ? `<small>Next stop ${esc(stopName(o.going!.stop))}</small>` : r ? `<small>${esc(stopName(r.from))} to ${esc(stopName(r.to))}</small>` : ''}</span><svg class="ahead" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7.5 8.5h-4.7V22H9.2V10.5H4.5z" fill="currentColor"/></svg>`; };
-    show('title', 'title', `<div class="blind"></div><div class="foot">${data ? `<div class="svcs" role="group" aria-label="Pick a service">${data.routes.map((r) => { const k = data!.save.routes[r.id]?.stars ?? 0; return `<button data-svc="${esc(r.id)}" aria-pressed="${r === n}" aria-label="Service ${esc(r.service)}, ${esc(r.name)}, ${k} of 3 stars">${tile(r)}<i style="--k:${k}"></i></button>`; }).join('')}</div>` : ''}<button class="sign start" data-first>${go(n)}</button>
+    const line = (r?: RouteDef) => (r ? `<b>${esc(r.name)}</b><span>${esc(r.blurb)}</span>` : '');
+    show('title', 'title', `<div class="blind"></div><div class="foot"><p class="line">${line(first)}</p>${data ? `<div class="svcs" role="group" aria-label="Pick a service">${data.routes.map((r) => { const k = data!.save.routes[r.id]?.stars ?? 0; return `<button data-svc="${esc(r.id)}" aria-pressed="${r === first}" aria-label="Service ${esc(r.service)}, ${esc(r.name)}, ${k} of 3 stars">${tile(r)}<i style="--k:${k}"></i></button>`; }).join('')}</div>` : ''}<button class="sign start" data-first>${go(first)}</button>
 <nav>${quiet('free', 'wheel', 'Free roam')}${data ? quiet('routes', 'pin', 'Routes') + quiet('depot', 'door', 'Depot') + quiet('album', 'photo', 'Album') + quiet('settings', 'lights', 'Settings') : ''}</nav></div>`, null);
-    stopAnim = blind(screen!.querySelector('.blind')!); let sel = n; const start = screen!.querySelector<HTMLElement>('.start')!;
-    on('[data-svc]', (b) => { sel = data!.routes.find((r) => r.id === b.dataset.svc); start.innerHTML = go(sel); screen!.querySelectorAll<HTMLElement>('[data-svc]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); });
-    on('.start', () => (sel && sel !== n ? o.onRoute(sel.id) : o.onContinue())); on('[data-go]', (b) => { const g = b.dataset.go!, home = { onBack: () => title(o) }; if (g === 'free') o.onFree(); else if (g === 'routes') routes(home); else if (g === 'depot') depot(home); else if (g === 'album') album(home); else settings(home); }); focus();
+    stopAnim = blind(screen!.querySelector('.blind')!); let sel = first; const start = screen!.querySelector<HTMLElement>('.start')!, text = screen!.querySelector<HTMLElement>('.line')!;
+    turn = (r) => { sel = r; start.innerHTML = go(r); text.innerHTML = line(r); screen?.querySelectorAll<HTMLElement>('[data-svc]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.svc === r.id))); };
+    on('[data-svc]', (b) => { const r = data!.routes.find((x) => x.id === b.dataset.svc); if (r) { turn!(r); o.onPick?.(r.id); } });
+    on('.start', () => (sel && sel !== n ? o.onRoute(sel.id) : o.onContinue())); on('[data-go]', (b) => { const g = b.dataset.go!, home = { onBack: () => title(o) }; if (g === 'free') o.onFree(); else if (g === 'routes') routes({ ...home, onPick: o.onPick }); else if (g === 'depot') depot(home); else if (g === 'album') album(home); else settings(home); }); focus();
   }
 
   function pause(o: PauseOptions) {
@@ -110,12 +114,12 @@ export function createMenus(root: HTMLElement, events: EventBus, input: Input): 
   // ---- routes: a bus-stop pole with one plate per service
   const names = (r: RouteDef) => { const m = new Map(need().stops.map((s) => [s.id, stopName(s.name)])); return r.stops.map((i) => m.get(i) ?? 'Stop'); };
   const lineMap = (r: RouteDef, full: boolean) => { const n = names(r); return `<div class="lmap${full ? ' full' : ''}" style="--c:${esc(r.colour)}"${full ? '' : ' aria-hidden="true"'}>${n.map((x) => `<i>${full ? `<span>${esc(x)}</span>` : ''}</i>`).join('')}</div>`; };
-  function routes(o: { onBack?(): void } = {}) {
-    const d = need(); let sel = (defNext() ?? d.routes[0])?.id ?? '';
+  function routes(o: { onBack?(): void; onPick?(id: string): void } = {}) {
+    const d = need(); let sel = ((o.onPick && lastTitle?.now?.()) || (defNext() ?? d.routes[0]))?.id ?? '';
     const S = show('routes', 'routes', `${head('Choose your service')}<div class="ns-scroll"><div class="pole"><div class="cap">${ICON.bus}</div>${d.routes.map((r) => { const sv = d.save.routes[r.id]; return `<article class="plate" data-id="${esc(r.id)}"><button class="row" aria-expanded="false">${tile(r)}<span class="nm"><b>${esc(r.name)}</b><small>${esc(stopName(r.from))} to ${esc(stopName(r.to))}</small></span>${lineMap(r, false)}<span class="st">${stars(sv?.stars ?? 0)}</span></button>
 <div class="more"><div><p>${esc(r.blurb)}</p>${lineMap(r, true)}<div class="act"><span>${(r.length / 1000).toFixed(1)} km, ${r.stops.length} stops${sv?.best ? `. Best score ${sv.best.toLocaleString('en-SG')}` : ''}</span><button class="sign small drive"><span class="tx"><b>Drive this one</b></span></button></div></div></div></article>`; }).join('')}</div></div>`, o.onBack ?? hide);
     const mark = () => S.querySelectorAll<HTMLElement>('.plate').forEach((p) => { const y = p.dataset.id === sel; p.classList.toggle('on', y); p.querySelector('.row')!.setAttribute('aria-expanded', String(y)); (p.querySelector('.more') as HTMLElement).inert = !y; }); mark();
-    on('.row', (b) => { const p = b.closest<HTMLElement>('.plate')!, id = p.dataset.id!; sel = sel === id ? '' : id; mark(); if (sel) setTimeout(() => p.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }), 240); });
+    on('.row', (b) => { const p = b.closest<HTMLElement>('.plate')!, id = p.dataset.id!; sel = sel === id ? '' : id; mark(); if (sel) o.onPick?.(id); if (sel) setTimeout(() => p.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }), 240); });
     on('.drive', (b) => (pick ?? d.onRoute)(b.closest<HTMLElement>('.plate')!.dataset.id!)); S.querySelector('.plate.on .row')?.setAttribute('data-first', ''); focus(); setTimeout(() => S.querySelector('.plate.on')?.scrollIntoView({ block: 'nearest' }), 260);
   }
 
@@ -172,5 +176,5 @@ ${row('Perfect stops', `${r.zai} of ${r.stops}`)}${row('On time', pct(r.onTime))
     const S = screen!; p = clamp(p, 0, 1); S.querySelector<HTMLElement>('.lmap')!.style.setProperty('--p', String(p)); S.querySelector('.lmap')!.setAttribute('aria-valuenow', String(Math.round(p * 100))); S.querySelectorAll('.lmap i').forEach((b, i) => b.toggleAttribute('data-on', p >= i / (BEADS - 1) - 0.001)); const t = S.querySelector('p')!; if (t.textContent !== tip) t.textContent = tip;
   }
 
-  return { setData(d) { data = d; if (open === 'title' && lastTitle) title(lastTitle); else if (open === 'pause' && lastPause) pause(lastPause); }, title, routes, results, pause, album, depot, settings, loading, hide, get open() { return open; } };
+  return { setData(d) { data = d; if (open === 'title' && lastTitle) title(lastTitle); else if (open === 'pause' && lastPause) pause(lastPause); }, title, tour(r) { if (open === 'title') turn?.(r); }, get busy() { return open !== 'title' || over || performance.now() - touched < 6000; }, routes, results, pause, album, depot, settings, loading, hide, get open() { return open; } };
 }

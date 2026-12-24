@@ -26,6 +26,7 @@ import { createMenus } from './ui/menus';
 import type { Game } from './game/api';
 import { createBus } from './game/drive';
 import { createCam } from './game/camera';
+import { createIntro } from './game/intro';
 import { createMirrors } from './game/mirrors';
 import { createCaptain } from './game/captain';
 import { writeSave } from './game/save';
@@ -89,6 +90,7 @@ async function boot() {
   Object.assign(g, sys.create(g)); Object.assign(window, { game: g, THREE, cam, bus });
 
   bus.place(...start); g.px = bus.x; g.pz = bus.z;
+  const intro = createIntro(g, { fade: (on) => $('fade').classList.toggle('on', on), frame, show: (r) => menus.tour(r), busy: () => menus.busy, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
 
   // ---- sound starts with the first touch, as browsers want
   const wake = () => { if (g.audio || params.has('mute')) return; try { const a = createAudio(events); g.audio = a; a.setVolumes(save.settings.sound, save.settings.music, save.settings.voice); a.horn(save.equip.horn as HornId, false); void a.unlock(); const v = createVoices(events, a.ctx, a.out.voice); g.voices = v; void v.load(); } catch (e) { console.warn('no sound', e); } };
@@ -101,11 +103,12 @@ async function boot() {
   /** Put the running shift away, so that it can be picked up again from the title, also after the phone has closed the page. */
   const putAway = () => { const r = g.shift.route; if (!r) return; const s = g.shift.keep(); save.going = s ? { id: r.id, t: Date.now(), x: bus.x, z: bus.z, h: bus.heading, next: world.stops[r.stops[(s as { next: number }).next]].name, s } : undefined; };
   const begin = async (route: RouteDef | null, fly: boolean, half?: Going) => {
-    if (!half && route) save.going = undefined; menus.hide(); wake(); g.law.reset(); g.pax.reset(); g.shift.stop(); g.view = g.view === 'walk' ? 'chase' : g.view; bus.setKind(save.equip.bus); const p = half ? ([half.x, half.z, half.h] as [number, number, number]) : route ? startAt(route) : null;
-    if (p && Math.hypot(p[0] - bus.x, p[1] - bus.z) > 30) { setMode('drive'); await g.teleport(...p); } else { if (p) bus.place(...p); if (fly) cam.fly(4.2); setMode('drive'); }
+    const from = intro.route, film = intro.stop();
+    if (!half && route) save.going = undefined; menus.hide(); wake(); g.law.reset(); g.pax.reset(); g.shift.stop(); g.view = g.view === 'walk' ? 'chase' : g.view; bus.setKind(save.equip.bus); const p = half ? ([half.x, half.z, half.h] as [number, number, number]) : route ?? from ? startAt((route ?? from)!) : null;
+    if (p && (film || Math.hypot(p[0] - bus.x, p[1] - bus.z) > 30)) { setMode('drive'); await g.teleport(...p); } else { if (p) bus.place(...p); if (fly) cam.fly(4.2); setMode('drive'); }
     if (route) { g.shift.start(route, 0, half?.s); save.going = undefined; } input.setMode('drive', g.view);
   };
-  const home = () => { putAway(); const k = save.going, kr = k && world.routes.find((r) => r.id === k.id); setMode('title'); g.shift.stop(); if (g.view === 'walk') g.view = 'chase'; menus.title({ save, going: k && kr ? { route: kr, stop: k.next } : undefined, next: fresh(), onContinue: () => k && kr ? void begin(kr, true, k) : void begin(fresh(), true), onRoute: (id) => void begin(world.routes.find((r) => r.id === id) ?? r0, true), onFree: () => void begin(null, true) }); };
+  const home = () => { putAway(); const k = save.going, kr = k && world.routes.find((r) => r.id === k.id); setMode('title'); g.shift.stop(); if (g.view === 'walk') g.view = 'chase'; menus.title({ save, going: k && kr ? { route: kr, stop: k.next } : undefined, next: fresh(), now: () => intro.route, onPick: (id) => intro.play(world.routes.find((r) => r.id === id) ?? r0, true), onContinue: () => k && kr ? void begin(kr, true, k) : void begin(fresh(), true), onRoute: (id) => void begin(world.routes.find((r) => r.id === id) ?? r0, true), onFree: () => void begin(null, true) }); if (params.get('tour') !== '0') intro.home(k && kr ? null : fresh()); };
   const pause = () => { if (g.paused) return; const was = g.mode; g.paused = true; g.audio?.pause(true); setMode('menu'); menus.pause({ note: g.objective?.text, onResume: () => { menus.hide(); g.paused = false; g.audio?.pause(false); setMode(was); }, onRestart: g.shift.route ? () => { const r = g.shift.route!; g.paused = false; g.audio?.pause(false); void begin(r, false); } : undefined, onRoute: (id) => { g.paused = false; g.audio?.pause(false); void begin(world.routes.find((r) => r.id === id) ?? r0, false); }, onQuit: () => { g.paused = false; g.audio?.pause(false); home(); } }); };
   const own = { bus: 'buses', livery: 'liveries', horn: 'horns', ornament: 'ornaments' } as const;
   const equip = (i: ShopItem) => { (save.equip as Record<string, string>)[i.kind] = i.id; if (i.kind === 'bus' && i.id === 'retro' && save.equip.livery === 'lush') save.equip.livery = 'retro_red'; bus.setKind(save.equip.bus); if (i.kind === 'horn') g.audio?.horn(i.id as HornId, false); g.persist(); };
@@ -145,14 +148,14 @@ async function boot() {
       const horn = driving && input.held('horn'); if (horn !== bus.horn) { bus.horn = horn; events.emit('bus:horn', { on: horn }); } if (input.pressed('radio') && g.audio) { const R = g.audio.radio; if (!R.on) R.toggle(); else R.next(); }
       useT -= dt; const n = input.pressed('use') && useT <= 0 ? near() : null; if (n) { if (n !== g.foot.near) useT = 0.7; n.act(); input.spent('use'); } // what takes the place of 'Back to the road' needs a tap of its own
     }
-    bus.update(dt); if (g.view === 'walk') { g.px = g.me.x; g.pz = g.me.z; } else { g.px = bus.x; g.pz = bus.z; }
+    if (g.mode === 'title') intro.update(dt); if (!intro.rails) bus.update(dt); const f = intro.focus; if (f) { g.px = f.x; g.pz = f.z; } else if (g.view === 'walk') { g.px = g.me.x; g.pz = g.me.z; } else { g.px = bus.x; g.pz = bus.z; }
     for (const k of ['shift', 'law', 'foot', 'traffic', 'peds', 'pax', 'happen', 'finds', 'coach'] as const) { try { g[k].update(dt, g); } catch (e) { report(k, e); } }
     captain.update(); fleet.update(dt, g); crowd.update(dt, g);
   };
   const reported = new Set<string>(); function report(k: string, e: unknown) { const m = k + ': ' + (e instanceof Error ? e.message : e); if (!reported.has(m)) { reported.add(m); console.error('system', k, e); } }
   let playing = false, calm = false; // calm = all shaders are linked: from then on the frame rate says something about the device
   function render(dt: number) {
-    cam.update(dt); camera.updateMatrixWorld(); const eager = stream.eager; stream.update(dt, g, eager && !playing ? g.px : camera.position.x * 0.3 + g.px * 0.7, eager && !playing ? g.pz : camera.position.z * 0.3 + g.pz * 0.7, cam.yaw);
+    cam.update(dt); if (g.mode === 'title' && !cam.fix && intro.aim(camera)) { camera.getWorldDirection(dir); cam.yaw = Math.atan2(dir.x, dir.z); } camera.updateMatrixWorld(); const eager = stream.eager; stream.update(dt, g, eager && !playing ? g.px : camera.position.x * 0.3 + g.px * 0.7, eager && !playing ? g.pz : camera.position.z * 0.3 + g.pz * 0.7, cam.yaw);
     camera.getWorldDirection(dir); dir.y = 0; dir.normalize(); focus.set(g.px, 0, g.pz).addScaledVector(dir, 22); sky.focus(focus); mid.copy(bus.model.group.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0, 1.6, 0.35)); if (g.view === 'walk') sky.shelter(null); else sky.shelter(mid, half); if (farT > 0) { farT -= Math.max(dt, 0.016); if (farT <= 0) sky.refreshFarShadows(); } sky.update(dt, g);
     const a = g.audio; if (a) { const v = g.view === 'cockpit', H = cam.yaw; a.setListener(camera.position.x, camera.position.y, camera.position.z, H); g.voices?.setListener(camera.position.x, camera.position.y, camera.position.z, H); a.engineOn(playing && g.mode !== 'title'); a.setEngine({ rpm: (bus as unknown as { rpm(): number }).rpm(), load: bus.throttle, speed: bus.speed, retarder: bus.brake > 0.05 && bus.speed > 3 ? bus.brake : 0, electric: bus.kind === 'double', inside: v, wetRoad: g.env.wet }); a.setAmbience(ambience(v)); }
     hudT -= dt; areaT -= dt; blipT -= dt; if (playing) { if (blipT <= 0) { blipT = 0.5; hud.setBlips([...(g.view === 'walk' ? [{ x: bus.x, z: bus.z, kind: 'bus', label: 'Your bus' }] : []), ...g.finds.blips, ...((g.foot as { blips?: typeof g.finds.blips }).blips ?? [])]); } hudState(); hud.update(st, dt); }
@@ -179,6 +182,6 @@ async function boot() {
   if (!direct) home(); else if (params.has('free')) await begin(null, false); else if (params.has('route')) await begin(world.routes.find((r) => r.id === params.get('route')) ?? r0, false); else home();
   if (params.get('view') === 'cockpit') g.view = 'cockpit';
   if (import.meta.env.DEV) { robot = (await import('./dev/robot')).createRobot(g, step, begin as never); Object.assign(window, { robot, __loop: loop }); if (params.has('robot')) void robot.start(params.get('robot') || r0.id); }
-  renderer.setAnimationLoop(loop); Object.assign(window, { __ready: true, step, setMode, begin, home });
+  renderer.setAnimationLoop(loop); Object.assign(window, { __ready: true, step, setMode, begin, home, intro });
 }
 boot().catch((e) => { console.error('boot failed', e); const d = document.createElement('p'); d.style.cssText = 'position:fixed;inset:auto 0 12% 0;text-align:center;color:#fff;font:16px system-ui;padding:0 24px;z-index:99'; d.textContent = 'The bus could not start: ' + (e instanceof Error ? e.message : e) + '. Try another browser, or reload.'; document.body.append(d); });
