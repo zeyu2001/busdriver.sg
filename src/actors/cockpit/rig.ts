@@ -5,7 +5,7 @@ import type { Cab } from './cab';
 import { facing } from './cab';
 import { pic, SWEEP } from './atlas';
 import { Kit, type Style, type V3 } from './kit';
-import { LAMP } from './material';
+import { LAMP, SKIN_GRAIN } from './material';
 import { blob, type Solid } from './sdf';
 
 export const BONE = { root: 0, wheel: 1, speed: 2, limit: 3, rpm: 4, airA: 5, airB: 6, temp: 7, stalk: 8, wipe: 9 /* arm R, blade R, arm L, blade L */, doorA: 13, doorB: 14, handL: 15, fingL: 16, foreL: 17, upL: 18, handR: 19, fingR: 20, foreR: 21, upR: 22, fan: 23, count: 24 } as const;
@@ -106,7 +106,7 @@ export class Rig {
   private fanAt: THREE.Matrix4 | null = null;
 
   private armsGeo(k: Kit) {
-    const { g, w } = this.grip, hi = this.hi, st: Style = { c: SKIN, r: 0.62, grain: 0.35, wear: 0 };
+    const { g, w } = this.grip, hi = this.hi, st: Style = { c: SKIN, r: 0.62, grain: SKIN_GRAIN, wear: 0 };
     for (const a of this.arms) {
       const mz = a.side; // left hand: mirrored in z
       const M = new THREE.Matrix4().makeScale(1, 1, -mz);

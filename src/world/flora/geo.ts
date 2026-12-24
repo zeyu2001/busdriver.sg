@@ -32,16 +32,16 @@ export class Geo {
     this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.uv.push(u, v);
     this.d.push(layer, ao, clamp(sway, 0, 1), clamp(flutter, 0, 1)); this.c.push(tint[0], tint[1], tint[2], leaf); return this.count - 1;
   }
-  /** Round tube along a path. sway per point; vm = metres of bark per picture height. */
+  /** Round tube along a path. sway per point; vm = metres of bark per picture height, um = per picture width (seam: on a thin limb the picture need not close, its seam lies on top). */
   tube(path: V[], rad: number[], sides: number, layer: number, sway: number[], o: { tint?: V; vm?: number; um?: number; flute?: (k: number, a: number) => number; tintAt?: (k: number) => V } = {}) {
     const n = path.length; let side: V = Math.abs(norm(sub(path[1], path[0]))[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], v = 0;
-    const um = Math.max(1, Math.round((Math.max(...rad) * 6.28) / (o.um ?? 1.4))), base = this.count;
+    const round = (Math.max(...rad) * 6.28) / (o.um ?? 1.8), um = round > 0.75 ? Math.max(1, Math.round(round)) : Math.max(0.15, round), base = this.count;
     for (let k = 0; k < n; k++) {
       const t = norm(sub(path[Math.min(n - 1, k + 1)], path[Math.max(0, k - 1)])); side = norm(sub(side, t.map((q) => q * dot(side, t)) as V)); const up = cross(t, side);
-      if (k) v += len(sub(path[k], path[k - 1])) / (o.vm ?? 1.6);
+      if (k) v += len(sub(path[k], path[k - 1])) / (o.vm ?? 1.8);
       for (let s = 0; s <= sides; s++) {
         const a = (s / sides) * Math.PI * 2, nn: V = add([side[0] * Math.cos(a), side[1] * Math.cos(a), side[2] * Math.cos(a)], up, Math.sin(a)), r = rad[k] * (o.flute ? o.flute(k, a) : 1);
-        this.vert(add(path[k], nn, r), nn, (s / sides) * um, v, layer, sway[k], 0, o.tintAt ? o.tintAt(k) : o.tint ?? [1, 1, 1], 0);
+        this.vert(add(path[k], nn, r), nn, (s / sides) * um, v, layer, sway[k], r, o.tintAt ? o.tintAt(k) : o.tint ?? [1, 1, 1], 0);
       }
     }
     for (let k = 0; k < n - 1; k++) for (let s = 0; s < sides; s++) { const a = base + k * (sides + 1) + s, b = a + sides + 1; this.i.push(a, a + 1, b, a + 1, b + 1, b); }
@@ -93,7 +93,7 @@ const SKY: [number, number, number, number][] = [[0, 1, 0, 0.2]];
 for (let i = 0; i < 6; i++) SKY.push([...polar(i * 1.047, 0.95), 0.085] as [number, number, number, number], [...polar(i * 1.047 + 0.5, 0.38), 0.048] as [number, number, number, number]);
 
 interface Node { p: V; par: number; dir: V; path: number; r: number; join: boolean }
-export interface Wood { sides: (r: number) => number; minR: number; skip: number; /** double the rings of limbs thicker than this */ smooth?: number; layer: number; tint?: V; flute?: (y: number, a: number) => number }
+export interface Wood { sides: (r: number) => number; minR: number; /** nothing is drawn thinner: limbs must not vanish from a distance and leave the crown floating */ thin?: number; skip: number; /** double the rings of limbs thicker than this, and of all that turn */ smooth?: number; layer: number; tint?: V; flute?: (y: number, a: number) => number }
 
 /** Branch skeleton. Limbs are laid by hand, then every foliage pad is joined by the cheapest path, which is how real crowns end up looking. */
 export class Skel {
@@ -127,24 +127,37 @@ export class Skel {
     const e = Math.log(trunkR / tipR) / Math.log(Math.max(2, tips[0])); N.forEach((q, i) => (q.r = tipR * Math.pow(tips[i], e)));
     this.reach = Math.max(...N.map((q) => q.path));
   }
+  /** The thickest child of each node: the limb goes on there, the others leave it. */
+  private heirs() { const N = this.nodes, main = new Array<number>(N.length).fill(-1); N.forEach((q, i) => { if (q.par >= 0 && (main[q.par] < 0 || N[main[q.par]].r < q.r)) main[q.par] = i; }); return main; }
+  /** Wood grows without elbows: draw every node towards the middle of its neighbours. Tips and the lowest `foot` metres stay. */
+  relax(times: number, foot: number) {
+    const N = this.nodes, main = this.heirs();
+    for (let t = 0; t < times; t++) { const next = N.map((q, i) => (q.par < 0 || main[i] < 0 || q.p[1] < foot ? q.p : mix(q.p, mix(N[q.par].p, N[main[i]].p, 0.5), 0.5))); N.forEach((q, i) => (q.p = next[i])); }
+  }
   sway(i: number, still: number) { return clamp((this.nodes[i].path - still) / (this.reach - still), 0, 1); }
   draw(g: Geo, w: Wood, still: number) {
-    const N = this.nodes, main = new Array<number>(N.length).fill(-1);
-    N.forEach((q, i) => { if (q.par >= 0 && (main[q.par] < 0 || N[main[q.par]].r < q.r)) main[q.par] = i; });
+    const N = this.nodes, main = this.heirs();
     N.forEach((q, i) => {
       if (q.par >= 0 && main[q.par] === i) return; // part of a chain that is already drawn
       const ids = q.par >= 0 ? [q.par, i] : [i]; let k = main[i]; while (k >= 0) { ids.push(k); k = main[k]; }
       let keep = ids.filter((id, j) => j === 0 || j === 1 || N[id].r >= w.minR); if (N[ids[1]].r < w.minR) return;
       if (w.skip > 1) keep = keep.filter((_, j) => j === 0 || j === keep.length - 1 || j % w.skip === 0);
-      const start = N[ids[1]].r, rad = keep.map((id, j) => (j === 0 && q.par >= 0 ? start * 1.12 : N[id].r)); rad[rad.length - 1] *= keep.length === ids.length ? 0.55 : 0.3; // cut or not, a limb ends thin
+      const side = q.par >= 0, start = N[ids[1]].r, rad = keep.map((id, j) => (j === 0 && side ? Math.min(start * 1.5, N[id].r * 0.95) : N[id].r)); rad[rad.length - 1] *= keep.length === ids.length ? 0.55 : 0.3; // cut or not, a limb ends thin
       for (let pass = 0; pass < 2; pass++) for (let j = 1; j < rad.length - 1; j++) rad[j] = (rad[j - 1] + 2 * rad[j] + rad[j + 1]) / 4; // no shoulder where a limb leaves
+      if (w.thin) for (let j = 0; j < rad.length; j++) rad[j] = Math.max(rad[j], w.thin);
       let path = keep.map((id) => N[id].p), sway = keep.map((id) => this.sway(id, still)), rr = rad;
-      if (w.smooth !== undefined && start > w.smooth) {
-        const P: V[] = [], S: number[] = [], Q: number[] = [], at = (j: number) => path[clamp(j, 0, path.length - 1)];
-        for (let j = 0; j < path.length; j++) { P.push(path[j]); S.push(sway[j]); Q.push(rad[j]); if (j < path.length - 1) { P.push([0, 1, 2].map((x) => (9 * (at(j)[x] + at(j + 1)[x]) - at(j - 1)[x] - at(j + 2)[x]) / 16) as V); S.push((sway[j] + sway[j + 1]) / 2); Q.push((rad[j] + rad[j + 1]) / 2); } }
+      if (w.smooth !== undefined) {
+        // a side limb first runs with the one it leaves, then swings out: that is what a fork looks like
+        const P: V[] = [], S: number[] = [], Q: number[] = [], from = side && N[ids[0]].par >= 0 ? N[N[ids[0]].par].p : path[0], n = path.length, at = (j: number) => (j < 0 ? from : path[Math.min(j, n - 1)]);
+        for (let j = 0; j < n; j++) {
+          P.push(path[j]); S.push(sway[j]); Q.push(rad[j]); if (j === n - 1) break;
+          const a = norm(sub(path[j + 1], path[j])), turn = Math.max(j || side ? 1 - dot(a, norm(sub(path[j], at(j - 1)))) : 0, j < n - 2 ? 1 - dot(a, norm(sub(path[j + 2], path[j + 1]))) : 0), more = turn > (start > w.smooth ? 0.012 : 0.05) && start > w.smooth * 0.3 ? 2 : 1;
+          for (let m = 1; m < more; m++) { P.push([0, 1, 2].map((x) => (9 * (at(j)[x] + at(j + 1)[x]) - at(j - 1)[x] - at(j + 2)[x]) / 16) as V); S.push((sway[j] + sway[j + 1]) / 2); Q.push((rad[j] + rad[j + 1]) / 2 * (side && !j ? 0.9 : 1)); }
+        }
         path = P; sway = S; rr = Q;
       }
-      g.tube(path, rr, w.sides(q.par < 0 ? 99 : start), w.layer, sway, { tint: w.tint, flute: q.par < 0 && w.flute ? (j, a) => w.flute!(path[j][1], a) : undefined });
+      const own = i * 1.7, knots = (j: number, a: number) => 1 + 0.07 * Math.sin(a * 2 + j * 1.9 + own) + 0.06 * Math.sin(a * 3 - j * 2.7 + own); // nothing that grows is a pipe
+      g.tube(path, rr, w.sides(q.par < 0 ? 99 : start), w.layer, sway, { tint: w.tint, flute: q.par < 0 && w.flute ? (j, a) => w.flute!(path[j][1], a) : start > 0.05 ? knots : undefined });
     });
   }
 }

@@ -46,7 +46,7 @@ export function createFleet(q: Quality): Fleet {
       if (slots.length >= cap) return null;
       const r = rng(seed * 7919 + kind.length * 31), shape: Shape = kind === 'delivery' ? (r() < 0.62 ? 'makan' : 'tapao') : kind, info = INFO[shape], id = batch.addInstance(geo[shape][1]), s = r();
       let paint: Paint = pick(PRIVATE, r()), second = 0xffffff, cell = 0, variant = (r() * 4) | 0, special = 0;
-      if (kind === 'taxi_blue') paint = [1, 0x1d5bc4, 0.1]; else if (kind === 'taxi_yellow') paint = [1, 0xf0ac00, 0]; else if (kind === 'taxi_red') paint = [1, 0xb5151a, 0.1]; else if (kind === 'police') paint = [1, 0xf3f3f0, 0];
+      if (kind === 'taxi_blue') paint = [1, 0x1d55b4, 0.3]; else if (kind === 'taxi_yellow') paint = [1, 0xf0ac00, 0]; else if (kind === 'taxi_red') paint = [1, 0xa81318, 0.25]; else if (kind === 'police') paint = [1, 0xf3f3f0, 0];
       else if (kind === 'van') { paint = pick(WORK.slice(0, 2), r()); cell = 88 / 1024; }
       else if (kind === 'lorry') { paint = pick(CABS, r()); second = TARP[variant]; }
       else if (kind === 'truck') { paint = pick(CABS, r()); variant %= 3; cell = 168 / 1024; second = variant === 1 ? 0x0f5fa8 : 0xf0efea; }

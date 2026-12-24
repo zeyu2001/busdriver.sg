@@ -315,6 +315,24 @@ def edgeline(e, s0, s1, sd, kind):   # along the kerb, but not across the mouth 
         i = j + 1
 def stamp(kind, x, z, h, w, l, y=0, **k):
     if inside(x, z): chunk(x, z)['st'].append([kind, cm(x), cm(z), round(h, 3), cm(w), cm(l), cm(y)] + ([k] if k else []))
+EROAD = [LineString([q[:2] for q in e['p']]).buffer(max(.1, e['w']['w'] / 2 - .5), cap_style='flat') for e in edges]; ETREE = STRtree(EROAD); EI = {id(e): i for i, e in enumerate(edges)}
+def laneline(e, s0, s1, d, kind):   # lane paint ends where the road runs into a wider one: no dashes across somebody else's lanes
+    me = EI[id(e)]; n = max(1, int((s1 - s0) / 2)); ss_ = [s0 + (s1 - s0) * i / n for i in range(n + 1)]; ok = []
+    for s_ in ss_:
+        x, z, tx, tz = at(eg[e['id']], s_, .8); lx, lz = left(tx, tz); y = yat(e, s_); free = True
+        for o in ETREE.query(Point(x + lx * d, z + lz * d), predicate='intersects'):
+            f = edges[o]
+            if o == me or (f['w']['w'], -o) < (e['w']['w'], -me): continue
+            fs = eg[f['id']].project(Point(x, z)); _, _, fx, fz = at(eg[f['id']], fs)
+            if abs(yat(f, fs) - y) < 1.5 and abs(tx * fz - tz * fx) > .04: free = False; break
+        ok.append(free)
+    i = 0
+    while i < n:
+        if not (ok[i] and ok[i + 1]): i += 1; continue
+        j = i
+        while j < n and ok[j + 1]: j += 1
+        if ss_[j] - ss_[i] > 3: addline(offs(e, ss_[i], ss_[j], d), kind)
+        i = j + 1
 # line kinds: 0 lane dashes, 1 solid white, 2 double yellow, 3 single yellow, 4 bus lane yellow, 5 bus lane red, 6 centre dashes
 for e in edges:
     w = e['w']; L = e['L']; a, b = e['ma'], L - e['mb']; two = w['lb'] > 0; j2 = nodes[e['a']]['j'] >= 0 and nodes[e['a']]['j'] == nodes[e['b']]['j']
@@ -327,7 +345,8 @@ for e in edges:
             for i in range(1, w['lf'] + w['lb']):
                 d = hw - .35 - lw * i
                 near_end = e['sb'] >= 0 and be - s1 < 1
-                addline(offs(e, s0, s1, d), (1 if two and i == w['lf'] and w['c'] < 5 else 6) if two and i == w['lf'] else 0)
+                if i == 1 and w['bus'] and w['lf'] > 1: continue   # the yellow line of the bus lane stands here
+                laneline(e, s0, s1, d, (1 if two and i == w['lf'] and w['c'] < 5 else 6) if two and i == w['lf'] else 0)
         for s0 in np.arange(a, b, 90):
             s1 = min(s0 + 90, b)
             if s1 - s0 < 2: continue
@@ -336,7 +355,7 @@ for e in edges:
                 edgeline(e, s0, s1, 1, 5 if w['bus'] else k)
                 edgeline(e, s0, s1, -1, k if two else (1 if w['c'] < 4 else 3))
             elif w['c'] == 0: addline(offs(e, s0, s1, hw - .3), 1); addline(offs(e, s0, s1, -hw + .3), 1)
-            if w['bus'] and w['lf'] > 1: addline(offs(e, s0, s1, hw - .35 - lw + .16), 4)
+            if w['bus'] and w['lf'] > 1: laneline(e, s0, s1, hw - .35 - lw + .16, 4)
         if w['bus'] and w['lf'] > 1:
             for s in np.arange(a + 14, b - 14, 120): x, z, tx, tz = at(eg[e['id']], s); lx, lz = left(tx, tz); o = laneoff(e, 0); stamp('buslane', x + lx * o, z + lz * o, math.atan2(tx, tz), 2.4, 7.5, yat(e, s))
     for end, sgn in (('b', 1), ('a', -1)):

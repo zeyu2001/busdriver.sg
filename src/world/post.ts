@@ -65,12 +65,12 @@ void main(){
   float gloss=0.; for(int i=0;i<4;i++) gloss+=.25-.25*textureLod(tCol,vUv+(vec2(i&1,i>>1)-.5)*2.*uPx,0.).a; gl_FragColor=vec4(0.); if(gloss<.04) return; // two bits, dithered by the ground
   float z=distAt(vUv); if(z>220.) return; vec3 p=placeAt(vUv,z), v=normalize(p), w=(uCam*vec4(p,1.)).xyz;
   vec2 q=w.xz*5.+uTime*vec2(.5,.3)*uRain; vec2 wob=(vec2(noise(q),noise(q+37.))-.5)*(.035+.05*(1.-gloss)+.03*uRain); vec3 up=normalize(vec3(wob.x,1.,wob.y)), n=normalize((vec4(up,0.)*uCam).xyz), d=reflect(v,n);
-  float F=.02+.98*pow(1.-max(dot(-v,n),0.),5.), k=gloss*F; if(k<.004) return;
+  float F=.02+.98*pow(1.-max(dot(-v,n),0.),5.), k=gloss*min(1.,F*2.2); if(k<.004) return; // more than water gives: a phone lifts the dark road just as much
   float t=.12+.02*z, jit=ign(gl_FragCoord.xy), last=0.; bool hit=false; vec2 uv=vUv; vec3 q3;
   for(int i=0;i<26;i++){ float to=t+(.10+t*.17)*(i==0?jit:1.); q3=p+d*to; if(q3.z>-.3) break; uv=q3.xy/(-q3.z*uLens.xy)*.5+.5; if(uv.x<0.||uv.x>1.||uv.y>1.) break;
     float s=distAt(uv), over=-q3.z-s; if(over>0.&&over<(to-t)*1.6+.25+.02*z){ hit=true; float a=t,b=to; for(int j=0;j<5;j++){ float m=(a+b)*.5; q3=p+d*m; uv=q3.xy/(-q3.z*uLens.xy)*.5+.5; if(-q3.z>distAt(uv)) b=m; else a=m; } last=b; break; } t=to; }
   if(!hit) return; vec2 e=smoothstep(vec2(0.),vec2(.12),uv)*smoothstep(vec2(0.),vec2(.07),1.-uv); float soft=clamp((1.-gloss)*1.6+last*.02,0.,1.);
-  vec3 c=mix(textureLod(tSmall,uv,0.).rgb,textureLod(tSmaller,uv,0.).rgb,soft); gl_FragColor=vec4(c,clamp(k*e.x*e.y,0.,1.));
+  vec3 c=mix(textureLod(tSmall,uv,0.).rgb,textureLod(tSmaller,uv,0.).rgb,soft); k=clamp(k*e.x*e.y,0.,1.); gl_FragColor=vec4(c*k,k); // colour times strength, so that hits and misses can be averaged
 }`;
 const FINAL = /* glsl */`
 uniform sampler2D tCol, tGlow, tAo, tWet; uniform vec2 uPx, uHalf; uniform float uGlow, uAoK, uWetK, uNight, uTime, uShade; ${LOAD_GLSL}
@@ -82,7 +82,7 @@ float shadeAt(){ float z=distAt(vUv); vec2 f=vUv/uHalf-.5, b=floor(f); f-=b; flo
 #endif
 float grain(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+uTime)*43758.5453); }
 void main(){
-  vec3 c=load(textureLod(tCol,vUv,0.).rgb);
+  vec4 raw=textureLod(tCol,vUv,0.); vec3 c=load(raw.rgb);
 #ifdef SHARP
   { vec3 b=load(textureLod(tCol,vUv+vec2(uPx.x,0.),0.).rgb)+load(textureLod(tCol,vUv-vec2(uPx.x,0.),0.).rgb)+load(textureLod(tCol,vUv+vec2(0.,uPx.y),0.).rgb)+load(textureLod(tCol,vUv-vec2(0.,uPx.y),0.).rgb); c=max(c+(c-b*.25)*SHARP,min(c,b*.25)*.6); }
 #endif
@@ -91,7 +91,8 @@ void main(){
   float a=shadeAt(), l=dot(c,vec3(.3,.55,.15)); a=mix(1.,pow(a,1.25),uAoK*mix(1.,.42,smoothstep(.22,.95,l))); vec3 al=clamp(c*1.2,.02,.8); c*=max(vec3(a),((a*(2.0404*al-.3324)+(-4.7951*al+.6417))*a+(2.7552*al+.6903))*a);
 #endif
 #ifdef WET_ON
-  if(uWetK>0.){ vec4 r=vec4(0.); for(int i=0;i<4;i++) r+=textureLod(tWet,vUv+(vec2(i&1,i>>1)-.5)*uHalf*1.5,0.)*.25; c=mix(c,r.rgb/max(r.a,1e-4)*step(1e-4,r.a),r.a*uWetK); }
+  if(uWetK>0.){ vec4 r=vec4(0.); float dry=raw.a; for(int i=0;i<4;i++){ vec2 o=vec2(i&1,i>>1)-.5; r+=textureLod(tWet,vUv+o*uHalf*2.,0.)*.25; dry+=textureLod(tCol,vUv+o*uPx*2.,0.).a; }
+    r*=uWetK*smoothstep(.01,.08,1.-dry*.2); c=c*(1.-r.a)+r.rgb; } // the half-size picture runs over people and wheels: only ground takes it
 #endif
   c=mix(c,textureLod(tGlow,vUv,0.).rgb,uGlow);
   c=film(c,vUv); c+=(grain(gl_FragCoord.xy)-.5)*(.012+.010*uNight)*(1.-.5*c.g);

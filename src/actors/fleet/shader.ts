@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G } from '../../core/shared';
 import type { Tier } from '../../core/types';
+import { SHINE_GLSL, SHINE_LIGHT, grimeTex, shineUniforms } from '../shine';
 import { GH, GW } from './atlas';
 import type { Atlas } from './atlas';
 
@@ -13,6 +14,9 @@ attribute vec2 aUv; attribute vec4 aCol, aMat, aPiv;
 uniform highp sampler2D uInst; uniform float uTime, uNight;
 varying vec4 vBase, vSurf; varying vec3 vGlow, vObj; varying vec2 vUvA;
 flat varying vec3 vCam, vPlate; flat varying vec4 vCab, vMisc;
+#ifdef SHINE
+flat varying vec3 shX; flat varying vec2 vRun; // left side in view space; metres driven, 1 = body paint
+#endif
 vec4 car(int k) { return texelFetch(uInst, ivec2(k, int(getIndirectIndex(gl_DrawID))), 0); }
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 void fleetMove(inout vec3 v, float isPoint) {
@@ -47,12 +51,19 @@ const VMAIN = /* glsl */`
   else if (id == 11.) { e = 1.6; }
   vGlow = c * e; vPlate = t3.xyz; vMisc = vec4(t2.y, t2.z, t2.x, n);
   vObj = transformed; vCam = (cameraPosition - batchingMatrix[3].xyz) * mat3(batchingMatrix);
+  #ifdef SHINE
+  shX = normalize((viewMatrix * vec4(batchingMatrix[0].xyz, 0.)).xyz); vRun = vec2(mod(t1.y, 96.), step(.75, mask) * step(id, .5));
+  #endif
 }`;
 
 const FPARS = /* glsl */`
 uniform sampler2D uAtlas; uniform vec2 uGlyph; uniform float uWet;
 varying vec4 vBase, vSurf; varying vec3 vGlow, vObj; varying vec2 vUvA;
 flat varying vec3 vCam, vPlate; flat varying vec4 vCab, vMisc;
+#ifdef SHINE
+flat varying vec3 shX; flat varying vec2 vRun; uniform sampler2D tGrime; uniform float uNight; vec4 gr; float film;
+${SHINE_GLSL}
+#endif
 float hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 // Number plate: up to 8 letters, six bits each, four to a float. style: 0 white on black, 1 black on white (front) and yellow (rear).
 float glyphAt(int i) { float w = i < 4 ? vPlate.x : vPlate.y; return mod(floor(w / pow(64., float(i < 4 ? i : i - 4))), 64.); }
@@ -112,6 +123,9 @@ vec3 busCabin(vec3 ro, vec3 rd) {
 
 const FMAIN = /* glsl */`
 float fid = floor(vBase.a + .5); vec3 vdir = normalize(vObj - vCam); 
+#ifdef SHINE
+gr = texture2D(tGrime, vec2(vObj.z + vObj.x, vObj.y) * .43 + vSurf.w); film = 0.;
+#endif
 {
   vec4 tx = texture2D(uAtlas, vUvA); diffuseColor.rgb = mix(vBase.rgb, tx.rgb, fid < 19.5 || fid > 23.5 ? tx.a : 0.);
   if (fid == 22. || fid == 23.) diffuseColor.rgb = plateInk(vUvA, fid == 23.).rgb;
@@ -127,21 +141,43 @@ float fid = floor(vBase.a + .5); vec3 vdir = normalize(vObj - vCam);
     #endif
   } else if (fid == 21.) { vec3 c = busCabin(vObj, vdir); diffuseColor.rgb = c * (1. - .7 * vMisc.w); totalEmissiveRadiance += c * 1.25 * vMisc.w * vec3(1., 1.03, .95); }
   else if (fid < 19.5 && fid != 1. && fid != 3.) { // road film on the lower body, heavier on some cars
+  #ifdef SHINE
+    float care = hash1(vSurf.w * 7.), y = vObj.y + (gr.r - .5) * .35;
+    film = min(.7, smoothstep(.72, .12, y) * (.10 + .34 * care) * (.5 + gr.r) + smoothstep(.35, 1., care) * (.05 + .10 * gr.r + .22 * gr.g * smoothstep(.2, 1., vObj.y))) * (1. - .6 * uWet);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.165, .14, .11), film);
+  #else
     float film = smoothstep(.75, .15, vObj.y) * (.1 + .32 * hash1(vSurf.w * 7.)) * (.75 + .25 * sin(vObj.z * 7. + sin(vObj.y * 19.) * 2.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .15, .125), film);
+  #endif
   }
   diffuseColor.rgb *= vSurf.z;
 }`;
 
 export function fleetMaterial(tier: Tier, atlas: Atlas & { tex: THREE.Texture }, inst: THREE.DataTexture): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); m.name = 'fleet';
-  if (tier !== 'low') m.defines = { ...m.defines, FLEET_CABIN: '' };
+  if (tier !== 'low') m.defines = { ...m.defines, FLEET_CABIN: '', SHINE: '' };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uInst: { value: inst }, uAtlas: { value: atlas.tex }, uGlyph: { value: new THREE.Vector2(...atlas.glyph0) }, uTime: G.uTime, uNight: G.uNight, uWet: G.uWet });
+    Object.assign(s.uniforms, { uInst: { value: inst }, uAtlas: { value: atlas.tex }, uGlyph: { value: new THREE.Vector2(...atlas.glyph0) }, uTime: G.uTime, uNight: G.uNight, uWet: G.uWet }, tier === 'low' ? {} : { tGrime: { value: grimeTex() }, ...shineUniforms() });
     s.vertexShader = s.vertexShader.replace('#include <batching_pars_vertex>', '#include <batching_pars_vertex>\n' + VPARS)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfleetMove(objectNormal, 0.);').replace('#include <begin_vertex>', '#include <begin_vertex>\nfleetMove(transformed, 1.);\n' + VMAIN);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FPARS).replace('#include <map_fragment>', FMAIN)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vSurf.x, vSurf.x * .55, uWet);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(vSurf.y, 0., 1.);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (fid == 20. || fid == 21.) material.specularColorBlended = vec3(.085);\nmaterial.specularColorBlended *= vSurf.z; material.specularF90 *= vSurf.z;');
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(vSurf.x, vSurf.x * .55, uWet);
+#ifdef SHINE
+float coat = vRun.y * step(.05, vSurf.y); roughnessFactor = mix(vRun.y > .5 ? .13 : roughnessFactor, .44, coat); roughnessFactor = min(1., roughnessFactor + film * .6 + (gr.r - .5) * .05); // metal flakes lie rough under a smooth coat
+#endif`).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(vSurf.y, 0., 1.);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#ifdef SHINE
+if (fid < 21.5) normal = normalize(normal + viewMatrix[1].xyz * ((gr.a - .5) * .03 + (gr.b - .5) * .003 * vRun.y) + shX * (gr.r - .5) * .01);
+#endif`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+#ifdef SHINE
+{ vec3 shP = vObj; float shOdo = vRun.x;
+  if (coat > .5) { vec3 under = radiance; float keep = material.roughness, cr = .1 + film * .5; radiance = getIBLRadiance(geometryViewDir, geometryNormal, cr); material.roughness = cr;
+    ${SHINE_LIGHT}
+    float f = (.042 + .958 * pow(1. - clamp(dot(geometryNormal, geometryViewDir), 0., 1.), 5.)) * vSurf.z; reflectedLight.indirectSpecular += radiance * f; radiance = under * (1. - f); material.roughness = keep; }
+  else if (material.roughness < .5) ${SHINE_LIGHT}
+}
+#endif`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (fid == 20. || fid == 21.) material.specularColorBlended = vec3(.08);\n#ifdef SHINE\nif (vRun.y > .5) material.specularColorBlended *= 1.5;\n#endif\nmaterial.specularColorBlended *= vSurf.z; material.specularF90 *= vSurf.z;');
   };
   m.customProgramCacheKey = () => 'fleet-' + tier; return m;
 }

@@ -79,13 +79,14 @@ export function setTone(stored: boolean) { C.tonemapping_pars_fragment = PARS.re
 const PARS = C.tonemapping_pars_fragment; setTone(false);
 
 // The sun is a disc: a leaf ten metres up throws a blurred spot, a kerb a sharp edge. Three wide looks at the map from a little nearer the sun tell how far up the shade comes from, and seven taps blur by that much.
+// Those three stand still: turned from pixel to pixel like the seven, they gave each pixel its own width of blur, and soft edges were full of specks. The seven turn by a third of a circle at most, which is enough to hide their rings.
 // Then a fade at the border of the map, so its end is never a hard line on the road.
 swap('shadowmap_pars_fragment', /vec2 radius = shadowRadius \* texelSize;([\s\S]*?)shadow = \([\s\S]*?\) \* 0\.2;\s*\}\s*return mix\( 1\.0, shadow, shadowIntensity \);/, (_m: string, phi: string) => `vec2 radius = shadowRadius * texelSize;${phi}
 				float metre = 1.0 / ${DEPTH.toFixed(1)}, far1 = 0.0, far2 = 0.0; // of the depth of the box
 				#if defined( SOFT_SUN )
-				if ( shadowMapSize.x > SOFT_SUN ) { for ( int i = 0; i < 3; i ++ ) { vec2 o = shadowCoord.xy + vogelDiskSample( i, 3, phi ) * texelSize * 6.0; far1 += 1.0 - texture( shadowMap, vec3( o, shadowCoord.z - 2.5 * metre ) ); far2 += 1.0 - texture( shadowMap, vec3( o, shadowCoord.z - 8.0 * metre ) ); }
+				if ( shadowMapSize.x > SOFT_SUN ) { for ( int i = 0; i < 3; i ++ ) { vec2 o = shadowCoord.xy + vogelDiskSample( i, 3, 0.6 ) * texelSize * 6.0; far1 += 1.0 - texture( shadowMap, vec3( o, shadowCoord.z - 2.5 * metre ) ); far2 += 1.0 - texture( shadowMap, vec3( o, shadowCoord.z - 8.0 * metre ) ); }
 					radius = texelSize * ( shadowRadius + far1 * 0.75 + far2 * 1.35 ); }
-				shadow = 0.0; for ( int i = 0; i < 7; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 7, phi ) * radius, shadowCoord.z ) ); shadow /= 7.0;
+				shadow = 0.0; for ( int i = 0; i < 7; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 7, phi * 0.35 ) * radius, shadowCoord.z ) ); shadow /= 7.0;
 				#else
 				shadow = 0.0; for ( int i = 0; i < 5; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 5, phi ) * radius, shadowCoord.z ) ); shadow *= 0.2;
 				#endif

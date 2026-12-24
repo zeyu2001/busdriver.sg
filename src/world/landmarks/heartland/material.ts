@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { G, rng } from '../../../core/shared';
 import { atlasTexture } from './atlas';
+import { SCAN_GLSL } from '../../scans';
+import { shared } from '../../buildings/glass';
 
 /** Shader patterns. uv counts cells, so walls always hold whole windows. */
 export const PAT = { plain: 0, window: 1, tile: 2, brick: 3, hex: 4, hdb: 5, mosaic: 6, lattice: 7, bottle: 8, kudu: 9, louvre: 10, rafters: 11 } as const;
@@ -43,6 +45,14 @@ vec4 n1 = texture2D(tNoise, vec2(vWp.x + vWp.z * .83, vWp.y + vWp.z * .31 * (1. 
 vec4 n2 = texture2D(tNoise, vec2((vWp.x - vWp.z) * .21, vWp.y * .016));
 float grime = vMt.z * (.5 * (n1.r - .5) + side * .5 * smoothstep(.5, .85, n2.g) + side * .28 * smoothstep(.9, 0., vWp.y));
 wallC *= mix(vec3(1.), vec3(.62, .60, .54), clamp(grime * 1.5, -.12, 1.));
+#ifndef LOWQ
+{ // real plaster under the paint: once at its size, once six times larger as weathering; no slope, so round walls need no frame
+  vec3 aw = abs(vWn); vec2 m = (aw.y > .7 ? vWp.xz : aw.x > aw.z ? vec2(vWp.z, -vWp.y) : vec2(vWp.x, -vWp.y)) * .5; float px = max(length(dFdx(vWp)), length(dFdy(vWp))) * .5; vec2 gx = vec2(px, 0.), gy = vec2(0., px);
+  vec3 tone = mix(vec3(1.), scanColorGrad(SC_PLASTER2, m * .16 + .4, gx * .16, gy * .16).rgb / SM_PLASTER2, .3 * min(1., .4 + vMt.z));
+  if (px < .07) { float in2 = (1. - smoothstep(.03, .07, px)) * step(mtl, .5); tone *= mix(vec3(1.), scanColorGrad(SC_PLASTER, m, gx, gy).rgb / SM_PLASTER, .6 * in2); }
+  wallC *= clamp(tone, .4, 1.5);
+}
+#endif
 if (P > 0) {
   vec2 c = floor(vU), f = fract(vU), w = fwidth(vU) + 1e-5; float far1 = smoothstep(.22, .65, max(w.x, w.y));
   vec2 cs = c + floor(vGd.z * 255.) * 7.; float r = h12(cs), r2 = h12(cs + 31.7), r3 = h12(cs.yx * 1.7 + 5.1);
@@ -113,11 +123,12 @@ if (bump != vec2(0.)) { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition
 function patch(m: THREE.MeshStandardMaterial, key: string, fn: (s: THREE.WebGLProgramParametersWithUniforms) => void) { m.onBeforeCompile = fn; m.customProgramCacheKey = () => key; return m; }
 
 let solidM: THREE.MeshStandardMaterial | null = null, cardsM: THREE.MeshStandardMaterial | null = null;
-export function solidMaterial() {
-  return solidM ??= patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, name: 'heartland-solid' }), 'heartland-solid', (s) => {
+export function solidMaterial(low: boolean) {
+  return solidM ??= patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, name: 'heartland-solid' }), 'heartland-solid' + low, (s) => {
+    if (!low) { s.uniforms.tScanC = shared.tScanC; s.uniforms.tScanD = shared.tScanD; }
     s.uniforms.uNight = G.uNight; s.uniforms.uWet = G.uWet; s.uniforms.tNoise = { value: noiseTexture() };
     s.vertexShader = s.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <color_vertex>', VERT_COLOR).replace('#include <project_vertex>', VERT_POS);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG_PARS).replace('#include <color_fragment>', FRAG_COLOR)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', (low ? '#define LOWQ\n' : '') + FRAG_PARS + (low ? '' : SCAN_GLSL)).replace('#include <color_fragment>', FRAG_COLOR)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rgh;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mtl;')
       .replace('#include <normal_fragment_maps>', FRAG_BUMP).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += em;');
   });

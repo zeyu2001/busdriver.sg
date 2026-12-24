@@ -69,13 +69,14 @@ function tangs(k: Kit) {
     if (!road(h)) { k.wall(x0, z0, x1, z1, -1, up, sty(0xe3dac4, K.WIN, { cw: 5, ch: 5.2, a: 0.5, b: 0.3, p: 7 })); return; }
     k.wall(x0, z0, x1, z1, 0, 5.2, sty(0xe9dfc8, K.SHOP, { cw: 5.5, ch: 5.2 })); k.wall(x0, z0, x1, z1, 5.2, 8.4, cream); if (L < 12) { k.wall(x0, z0, x1, z1, 8.4, up, cream); return; }
     const n = Math.round(L / 6.4); k.bays(x0, z0, x1, z1, 8.4, up, cream, n, [{ w: 4, y: 9.4, h: 9.6, back: sty(0xb79a5c, K.CURT, { cw: 1, ch: 1.9, a: 0.95, b: 0.09, p: 3 }) }], { d: 0.5, trim: red, tw: 0.25 });
+    // Banners hang on the wall's own window bays, so each covers one window whole; the short side keeps clear of the blade sign.
+    k.at((x0 + x1) / 2, (z0 + z1) / 2, h, () => { for (let i = n % 2 ? 1 : 3; i < n; i += 4) k.sign(SALE[(i >> 2) % 3], -L / 2 + (i + 0.5) * (L / n), 14.2, 0.3, 4.5, 0, 10); });
   });
   k.lid(inner, up, ROOF);
   edges(p, (x0, z0, x1, z1, L, h) => { // arcade eave on red columns, then the roof-line eave above
     if (!road(h) || L < 10) return; k.at((x0 + x1) / 2, (z0 + z1) / 2, h, () => {
       const n = Math.round(L / 6.4); for (let i = 0; i <= n; i++) { const x = (-L / 2 + 0.6) + (i / n) * (L - 1.2); k.col(x, -0.7, 0, 5.4, 0.42, red); if (k.hi) { k.bar([x, 4.3, -0.7], [x, 5.5, 0.35], 0.22, S.gold); k.sign(SHOPS[(i * 3) % SHOPS.length], x, 4.6, 0.55, 2.4); } }
       k.box(0, 5.4, -2.2, L + 0.6, 0.5, 4.2, sty(0x9c2a22, K.WALL, { g: 0.6 }), true); k.use(green); k.quad([-L / 2 - 1, 5.8, 1], [L / 2 + 1, 5.8, 1], [L / 2, 8.6, -4], [-L / 2, 8.6, -4]); k.use(red); k.quad([-L / 2 - 1, 5.45, 1], [L / 2 + 1, 5.45, 1], [L / 2 + 1, 5.8, 1], [-L / 2 - 1, 5.8, 1]);
-      for (let i = 1; i < n; i += 4) k.sign(SALE[(i >> 2) % 3], -L / 2 + (i + 0.5) * (L / n), 14.2, -3.55, 4.4, 0, 9.8);
     });
   });
   { const w = offset(inner, 1.5), hi2 = offset(inner, -2.6), m = w.length / 2; k.use(green); for (let i = 0; i < m; i++) { const j = (i + 1) % m, h = out(w[i * 2], w[i * 2 + 1], w[j * 2], w[j * 2 + 1]); if (!road(h)) continue; k.use(green); k.quad([w[i * 2], up - 0.2, w[i * 2 + 1]], [w[j * 2], up - 0.2, w[j * 2 + 1]], [hi2[j * 2], up + 3.4, hi2[j * 2 + 1]], [hi2[i * 2], up + 3.4, hi2[i * 2 + 1]]); k.use(red); k.quad([w[i * 2], up - 0.7, w[i * 2 + 1]], [w[j * 2], up - 0.7, w[j * 2 + 1]], [w[j * 2], up - 0.2, w[j * 2 + 1]], [w[i * 2], up - 0.2, w[i * 2 + 1]]); k.quad([inner[i * 2], up - 0.7, inner[i * 2 + 1]], [inner[j * 2], up - 0.7, inner[j * 2 + 1]], [w[j * 2], up - 0.7, w[j * 2 + 1]], [w[i * 2], up - 0.7, w[i * 2 + 1]]); k.bar([hi2[i * 2], up + 3.4, hi2[i * 2 + 1]], [hi2[j * 2], up + 3.4, hi2[j * 2 + 1]], 0.7, sty(0x2a6b49)); k.bar([w[i * 2], up - 0.2, w[i * 2 + 1]], [w[i * 2] * 1.02, up + 1.1, w[i * 2 + 1] * 1.02], 0.4, S.gold); } }

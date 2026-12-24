@@ -12,6 +12,7 @@ import { bones, newMind, think, type Mind } from './crowd/pose';
 import { propColours, type PropId } from './crowd/props';
 import { P } from './crowd/parts';
 import { BONES, type Skel } from './crowd/skel';
+import { grimeTex } from './shine';
 import { clothTexture, EXPR, faceTexture, NEXPR } from './crowd/tex';
 
 const W = BONES * 3 + 1, SLOTS = 4;                          // texels per person: bones, then one for the face. Batch slots: body, phone, carried, umbrella
@@ -22,6 +23,9 @@ const VERT_PARS = /* glsl */`
 attribute vec4 aBone; attribute vec4 aWgt; attribute vec4 aMat;
 uniform highp sampler2D uPose; uniform sampler2D uPal;
 flat varying vec4 vC0; flat varying vec3 vC1; flat varying vec3 vC2; flat varying vec3 vC3; flat varying vec2 vLay; varying vec3 vPat;
+#ifdef FINE
+flat varying float vKind; varying vec3 vBind; // 0 cloth, 1 skin, 2 hair, 3 shoes, bags and things
+#endif
 `;
 const VERT_SKIN = /* glsl */`
 #include <batching_vertex>
@@ -33,17 +37,56 @@ const VERT_POS = 'vec4 rp = vec4( position, 1. ); vec3 transformed = vec3( dot( 
 const VERT_COL = /* glsl */`
 { int s = int( aMat.x + 0.5 ); bool face = aMat.w > 0.5 && aMat.w < 1.5; vec4 inf = texelFetch( uPose, ivec2( ${BONES * 3}, pid ), 0 );
   vC0 = texelFetch( uPal, ivec2( s, pid ), 0 ); vC1 = texelFetch( uPal, ivec2( face ? ${P.hair} : s + 1, pid ), 0 ).rgb; vC2 = texelFetch( uPal, ivec2( face ? ${P.white} : s + 2, pid ), 0 ).rgb; vC3 = texelFetch( uPal, ivec2( face ? ${P.lip} : s + 3, pid ), 0 ).rgb;
-  vLay = vec2( face ? inf.x : aMat.y, aMat.w ); vPat = vec3( uv, aMat.z / 255. ); }
+  vLay = vec2( face ? inf.x : aMat.y, aMat.w ); vPat = vec3( uv, aMat.z / 255. );
+  #ifdef FINE
+  vKind = face || s == ${P.skin} ? 1. : s == ${P.hair} ? 2. : s < ${P.shoe} || s >= ${P.inner} && s < ${P.carry} || s >= ${P.hat} && s < ${P.dark} ? 0. : 3.; vBind = position + vec3( 0., float( pid ) * .173, float( pid ) * .097 );
+  #endif
+}
 `;
 const FRAG_PARS = /* glsl */`
 uniform mediump sampler2DArray uCloth; uniform mediump sampler2DArray uFace; uniform float uNight;
 flat varying vec4 vC0; flat varying vec3 vC1; flat varying vec3 vC2; flat varying vec3 vC3; flat varying vec2 vLay; varying vec3 vPat;
 `;
+const FINE_PARS = /* glsl */`
+#ifdef FINE
+flat varying float vKind; varying vec3 vBind; uniform sampler2D tGrime; vec4 gr; float skinK, foldH;
+#endif
+`;
 const FRAG_COL = /* glsl */`
 bool onFace = vLay.y > 0.5 && vLay.y < 1.5; vec4 pm = onFace ? texture( uFace, vec3( vPat.xy, vLay.x ) ) : texture( uCloth, vec3( vPat.xy, vLay.x ) );
 vec3 c1 = onFace ? mix( vec3( 0.014, 0.008, 0.006 ), vC1, smoothstep( 0.52, 0.54, vPat.y ) ) : vC1; // brows match the hair, eyes stay dark
 diffuseColor.rgb = mix( mix( mix( vC0.rgb, c1, pm.r ), vC2, pm.g ), vC3, pm.b ) * ( 1. - ( onFace ? 0.42 : 0.5 ) * pm.a ) * ( 0.25 + 0.75 * vPat.z );
+#ifdef FINE
+{ vec2 q = vec2( vBind.x + vBind.z, vBind.y ); gr = texture2D( tGrime, q * 1.5 ); vec4 g2 = texture2D( tGrime, q * 5.3 + .3 ); vec3 c = diffuseColor.rgb;
+  skinK = vKind > .5 && vKind < 1.5 ? ( onFace ? 1. - max( pm.r, pm.g ) : 1. ) : 0.;
+  if ( vKind < .5 ) { // washed often, worn in the sun, woven: never one even colour
+    float l = dot( c, vec3( .3, .55, .15 ) ); c = mix( c, vec3( l ), .10 + .10 * gr.r ) * ( .84 + .24 * gr.r + .10 * g2.r ) + vec3( .006 ); c = min( c, vec3( .72 ) ); foldH = gr.r * .016 + g2.r * .0035 - pm.a * .010;
+  } else if ( vKind < 1.5 ) { c *= mix( vec3( 1. ), mix( vec3( .95, .89, .86 ), vec3( 1.12, 1.13, 1.13 ), gr.r * .6 + g2.r * .4 ), skinK ); foldH = g2.r * .0012 - pm.a * .002; }
+  else if ( vKind < 2.5 ) { c *= .55 + .9 * g2.g + .3 * gr.r; foldH = -pm.a * .006 + g2.r * .004; }
+  else { c *= .86 + .22 * gr.r; foldH = gr.r * .002; }
+  diffuseColor.rgb = c; }
+#endif
 `;
+const FRAG_BUMP = /* glsl */`#include <normal_fragment_maps>
+#ifdef FINE
+{ vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 );
+  vec3 g = sign( det ) * ( dFdx( foldH ) * r1 + dFdy( foldH ) * r2 ); float k = abs( det ), lg = length( g ); g *= min( 1., .8 * k / max( lg, 1e-9 ) ); if ( k > 1e-10 ) normal = normalize( k * normal - g ); }
+#endif`;
+const FRAG_AFTER = /* glsl */`#include <lights_fragment_end>
+#ifdef FINE
+{ float nv = clamp( dot( geometryNormal, geometryViewDir ), 0., 1. ), rim = pow( 1. - nv, 3. );
+  if ( skinK > 0. ) { // light goes in, comes out redder where the shade begins
+    #if NUM_DIR_LIGHTS > 0
+      reflectedLight.directDiffuse *= mix( vec3( 1. ), mix( vec3( 1.4, 1.02, .9 ), vec3( 1. ), smoothstep( .0, .55, dot( geometryNormal, directionalLights[ 0 ].direction ) ) ), skinK );
+    #endif
+    reflectedLight.indirectDiffuse *= mix( vec3( 1. ), vec3( 1.12, .99, .93 ), skinK );
+  } else if ( vKind < .5 ) reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * diffuseColor.rgb * rim * .45; // fuzz catches the light at the edge
+}
+#endif`;
+const FRAG_ROUGH = /* glsl */`float roughnessFactor = vC0.a;
+#ifdef FINE
+roughnessFactor = vKind < .5 ? max( roughnessFactor, .8 ) : vKind < 1.5 ? mix( roughnessFactor, .50 + .16 * gr.r, skinK ) : vKind < 2.5 ? .62 - .22 * gr.g - .1 * pm.a : roughnessFactor;
+#endif`;
 
 export function createCrowd(q: Quality): Crowd {
   const MAX = q.maxPeds + 40, low = q.tier === 'low', STEPS = low ? [4, 13] : q.tier === 'mid' ? [6, 24] : [7.5, 30], FAR = low ? 160 : 320;
@@ -59,10 +102,12 @@ export function createCrowd(q: Quality): Crowd {
   const uni = { uPose: { value: poseT }, uPal: { value: palT }, uCloth: { value: cloth }, uFace: { value: faces }, uNight: G.uNight };
 
   const mat = low ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.8 });
+  if (!low) mat.defines = { ...mat.defines, FINE: '' };
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uni);
+    Object.assign(s.uniforms, uni, low ? {} : { tGrime: { value: grimeTex() } });
     s.vertexShader = VERT_PARS + s.vertexShader.replace('#include <batching_vertex>', VERT_SKIN + VERT_COL).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize( vec3( dot( b0.xyz, normal ), dot( b1.xyz, normal ), dot( b2.xyz, normal ) ) );').replace('#include <begin_vertex>', VERT_POS);
-    s.fragmentShader = FRAG_PARS + s.fragmentShader.replace('#include <color_fragment>', FRAG_COL).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vC0.a;')
+    s.fragmentShader = FRAG_PARS + FINE_PARS + s.fragmentShader.replace('#include <color_fragment>', FRAG_COL).replace('#include <roughnessmap_fragment>', FRAG_ROUGH).replace('#include <normal_fragment_maps>', FRAG_BUMP).replace('#include <lights_fragment_end>', FRAG_AFTER)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef FINE\nmaterial.specularColorBlended *= vKind < .5 ? .5 : vKind < 1.5 ? mix( 1., .7, skinK ) : 1.;\n#endif')
       .replace('#include <emissivemap_fragment>', 'if ( vLay.y > 1.5 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.12 + 0.75 * uNight ) * max( pm.r, pm.g );');
   };
   mat.customProgramCacheKey = () => 'crowd' + q.tier; mat.shadowSide = THREE.DoubleSide; // clothes are open at the hems

@@ -261,7 +261,7 @@ export class Kit {
     }
   }
   finish(): THREE.Object3D {
-    const o = new THREE.Group(); if (this.g.ni) o.add(this.g.mesh(solidMaterial(), false)); if (this.a.ni) { const m = this.a.mesh(cardsMaterial(this.lo), true); o.add(m); } return o;
+    const o = new THREE.Group(); if (this.g.ni) o.add(this.g.mesh(solidMaterial(this.lo), false)); if (this.a.ni) { const m = this.a.mesh(cardsMaterial(this.lo), true); o.add(m); } return o;
   }
 }
 

@@ -96,7 +96,7 @@ export function createSky(scene: THREE.Scene, r: THREE.WebGLRenderer, camera: TH
       const busy = ease < 1 || Math.abs(dh) > 0.02; if (linked) clouds.update(dt, mood, sunDir.y > -0.12 ? sunDir : moonDir, mood.wind, busy);
       envRest -= dt; if (linked && dome.envStep(busy ? 0.75 : 0.45) && envRest <= 0) { dome.envStart(); envRest = busy ? 0.4 : 4; }
       bolt.update(dt, mood.shelf, from2); const fl = bolt.value(); dome.u.uFlash.value = fl; (dome.u.uFlashDir.value as THREE.Vector3).copy(bolt.dir);
-      scene.environmentIntensity = 1 + env.night * 0.9 + fl * 0.35 / Math.max(0.05, HAZE[1]);
+      scene.environmentIntensity = 1 + env.night * 4.2 + fl * 0.35 / Math.max(0.05, HAZE[1]);
       camera.getWorldPosition(camPos); if (at.x !== at.x) at.copy(camPos);
       shadows.update(dt, at, camera, env.sunDir, 1 - smooth(0.03, 0.4, mood.sun));
       rain.update(dt, camPos, env.rain, mood.wind, rainLight, at, ctx);

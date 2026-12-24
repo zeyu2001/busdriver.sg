@@ -101,6 +101,7 @@ function shophouse(w: Writer, U: Unit, ox: number, oz: number): void {
   w.look('tiles', tile, tile, 0, 1, 1, 1, 1, 0, 0, 0, 1).quad([y3(a, A.step), y3(b, A.step), y3(fb, A.step), y3(fa, A.step)], 1.2);
   const sb = Math.max(1, Math.round(U.w / 2.7)); w.look(U.shop, pick(PAINT.white, seed), U.shutter, seed, sb, 1, U.w / sb, head - A.step, 0, U.shop === 'shopGlass' || U.shop === 'shopOpen' ? 8 + INSIDE[signOf(U, ox, oz)] : 0).wall(fa[0], fa[1], fb[0], fb[1], A.step, head, 0, sb);
   w.look('plain', paint, paint, seed, 1, 1, 3, 3);
+  { const i0 = at(Math.min(0.9, kf + 0.35 / U.depth), 0), i1 = at(Math.min(0.9, kf + 0.35 / U.depth), 1); w.wall(i0[0], i0[1], i1[0], i1[1], -0.3, A.step + 1.1); } // never seen: keeps the morning sun from leaking under the shop wall
   for (const e of [0, 1]) {
     const o0 = e ? b : a, o: P2 = [o0[0] + nx * 0.04, o0[1] + nz * 0.04], k = e ? -1 : 1, p1: P2 = [o[0] + tx * A.pier * k, o[1] + tz * A.pier * k], q1: P2 = [p1[0] - nx * A.pierD, p1[1] - nz * A.pierD];
     if (e) { w.wall(p1[0], p1[1], o[0], o[1], -0.4, head); w.wall(q1[0], q1[1], p1[0], p1[1], -0.4, head); } else { w.wall(o[0], o[1], p1[0], p1[1], -0.4, head); w.wall(p1[0], p1[1], q1[0], q1[1], -0.4, head); }

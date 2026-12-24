@@ -4,6 +4,7 @@ import type { Ctx, LandmarkDef, Quality, RoadEdge, Tier } from '../core/types';
 import { link, linked } from './warm';
 import { createBuildingMaterials, toGeometry, type GeoArrays } from './buildings/index';
 import { FLORA, createFlora, type Flora, type FloraKind } from './flora';
+import { createDress } from './ground/dress';
 import { createGround } from './groundMaterials';
 import { createProps, type PropItem, type PropKind, type PropRef, type Props } from './props';
 import { FAR_SHADOW_LAYER } from './sky';
@@ -38,10 +39,10 @@ export interface Stream {
 type Msg = { type: string; key: string; ox: number; oz: number; n: number; res: number; grid: Uint8Array; solids: Float32Array; posts: Float32Array; geo: Record<string, GeoArrays> | GeoArrays | null; trees: Record<string, Float32Array>; props: Record<string, PropItem[]>; qx?: number; qz?: number; none?: boolean; failed?: boolean; tall?: number; message?: string };
 type State = 'asked' | THREE.Mesh | THREE.Group | null;
 /** Metres beyond which a ground layer is not worth drawing. */
-const REACH: Record<string, Record<Tier, number>> = { paint: { low: 260, mid: 520, high: 800 }, kerb: { low: 180, mid: 380, high: 560 }, lanes: { low: 160, mid: 420, high: 700 } };
+const REACH: Record<string, Record<Tier, number>> = { paint: { low: 260, mid: 520, high: 800 }, kerb: { low: 180, mid: 380, high: 560 }, lanes: { low: 160, mid: 420, high: 700 }, iron: { low: 0, mid: 60, high: 110 } };
 
 export function createStream(q: Quality, r: THREE.WebGLRenderer, world: CityWorld, landmarks: LandmarkDef[], { workers, keys: names }: Chunks, onReady: () => void): Stream {
-  const group = new THREE.Group(); group.name = 'city'; const ground = createGround(q, r), mats: Record<string, THREE.Material> = { ...ground, water: createWater(q) }, bm = createBuildingMaterials(q, r); let flora: Flora | null = null, props!: Props;
+  const group = new THREE.Group(); group.name = 'city'; const { plan: seen, ...ground } = createGround(q, r), dress = createDress(q, { plan: seen, ...ground }, world), mats: Record<string, THREE.Material> = { ...ground, water: createWater(q) }, bm = createBuildingMaterials(q, r); let flora: Flora | null = null, props!: Props; group.add(dress.group);
   const skip = landmarks.flatMap((l) => l.replaces), busy = workers.map(() => 0); let keys = new Set<string>();
   const recs: number[] = []; for (const e of world.edges as RoadEdge[]) { let h = 0; for (const c of e.name) h = (h * 31 + c.charCodeAt(0)) | 0; recs.push(e.ma, e.mb, e.width, e.lanesF, e.lanesB, e.cls, ((h >>> 5) % 100) / 130, e.pts.length, ...e.pts); }
   const { minX, minZ } = world.bounds, inbox: Msg[] = [], listeners: (() => void)[] = [];
@@ -71,12 +72,12 @@ export function createStream(q: Quality, r: THREE.WebGLRenderer, world: CityWorl
     }
     softs.set(key, soft); world.addPosts(key, Float32Array.from(posts));
   }
-  function dropGround(key: string) { const o = G.get(key); if (o && o !== 'asked') { group.remove(o.g); o.g.children.forEach((m) => (m as THREE.Mesh).geometry.dispose()); } G.delete(key); for (const k in FLORA) flora!.dropChunk(key + k); props.dropChunk(key); softs.delete(key); world.setChunk(key, null); }
+  function dropGround(key: string) { dress.drop(key); const o = G.get(key); if (o && o !== 'asked') { group.remove(o.g); o.g.children.forEach((m) => (m as THREE.Mesh).geometry.dispose()); } G.delete(key); for (const k in FLORA) flora!.dropChunk(key + k); props.dropChunk(key); softs.delete(key); world.setChunk(key, null); }
   function take(m: Msg) {
     if (m.type === 'ground') {
       if (G.get(m.key) !== 'asked') return; const g = new THREE.Group(); g.name = 'ground ' + m.key; if (!m.geo) { G.set(m.key, { g, x: 0, z: 0 }); return; }
       for (const [k, a] of Object.entries(m.geo as Record<string, GeoArrays>)) { const mat = k === 'lanes' ? (mats.lanes ?? mats.road) : mats[k], o = new THREE.Mesh(colours(a), mat); o.name = k; o.receiveShadow = k !== 'water'; o.castShadow = k === 'concrete'; if (o.castShadow) o.layers.enable(FAR_SHADOW_LAYER); o.position.set(m.ox, 0, m.oz); o.matrixAutoUpdate = false; o.updateMatrix(); if (k === 'lanes') o.renderOrder = 1; if (k === 'paint') o.renderOrder = 2; g.add(o); }
-      group.add(g); G.set(m.key, { g, x: m.ox + CH / 2, z: m.oz + CH / 2 }); world.setChunk(m.key, { ox: m.ox, oz: m.oz, n: m.n, res: m.res, grid: m.grid, solids: m.solids, posts: m.posts });
+      group.add(g); G.set(m.key, { g, x: m.ox + CH / 2, z: m.oz + CH / 2 }); world.setChunk(m.key, { ox: m.ox, oz: m.oz, n: m.n, res: m.res, grid: m.grid, solids: m.solids, posts: m.posts }); dress.add(m.key, g, m.solids, m.ox, m.oz, CH);
       for (const [k, a] of Object.entries(m.trees)) flora!.setChunk(m.key + k, k as FloraKind, a); // one kind per key
       addProps(m.key, m.props);
     } else if (m.type === 'shell') { const far = m.tall, map = far ? FAR : SH; if (map.get(m.key) !== 'asked') return; map.set(m.key, m.geo ? mesh(m.geo as GeoArrays, bm.shell, m.ox, m.oz, !far) : null); if (!far) { free(FAR.get(m.key) ?? null); FAR.delete(m.key); } }
@@ -112,7 +113,7 @@ export function createStream(q: Quality, r: THREE.WebGLRenderer, world: CityWorl
       tick -= dt; if (tick <= 0 || this.eager) { tick = 0.2; plan(x, z, heading, this.eager); }
       const t0 = performance.now(); let n = 0; inbox.sort((a, b) => (a.type === 'ground' ? 0 : 1) - (b.type === 'ground' ? 0 : 1)); while (flora && inbox.length && (n === 0 || performance.now() - t0 < (this.eager && !this.live ? 30 : 3))) { take(inbox.shift()!); n++; }
       if (n === 0 || this.eager) while (landmarkStep(x, z, true, this.live ? ctx : undefined) && this.eager && !this.live && performance.now() - t0 < 30);
-      stats.ground = G.size; stats.shells = SH.size; stats.far = FAR.size; stats.detail = DT.size; flora?.update(dt, ctx); props?.update(dt, ctx);
+      stats.ground = G.size; stats.shells = SH.size; stats.far = FAR.size; stats.detail = DT.size; flora?.update(dt, ctx); props?.update(dt, ctx); dress.update(dt, ctx);
     },
     ready(x, z, r = 250) { if (!keys.size) return false; for (const k of keys) if (near(k, x, z) < r) { const g = G.get(k), s = SH.get(k); if (!g || g === 'asked' || s === undefined || s === 'asked') return false; } return true; },
     progress(x, z) { if (!keys.size) return 0; let a = 0, b = 0; for (const k of keys) if (near(k, x, z) < 500) { a += 2; const g = G.get(k), s = SH.get(k); if (g && g !== 'asked') b++; if (s !== undefined && s !== 'asked') b++; } return a ? b / a : 1; },

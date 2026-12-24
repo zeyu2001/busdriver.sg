@@ -1,12 +1,16 @@
-// Leaf, frond and bark pictures, painted on a canvas and stacked in one array texture so that every tree shares one material.
+// Leaf pictures in one array texture, so that every tree shares one material: sprays put together from scanned leaves by tools/leaves.py,
+// or, should those files not arrive, painted here on a canvas. Bark comes from the scans that all share (world/scans.ts).
 import * as THREE from 'three';
 import { clamp, rng } from '../../core/shared';
 import { makeCanvas } from '../canvas';
 import { part } from '../parts';
 
+/** The order of LAYERS in tools/leaves.py. */
 export const L = {
-  barkRain: 0, barkPale: 1, barkPalm: 2, rain: 3, broad: 4, temb: 5, massFine: 6, massBroad: 7,
+  rain: 0, rain2: 1, broad: 2, broad2: 3, temb: 4, temb2: 5, massFine: 6, massBroad: 7,
   frond: 8, blade: 9, fern: 10, frangi: 11, bougain: 12, flame: 13, shrub: 14, hedge: 15,
+  // wood has no layer: these numbers choose the scan and its colour in material.ts
+  barkRain: 16, barkPale: 17, barkPalm: 18, smooth: 19,
 } as const;
 const LAYERS = 16;
 type C = CanvasRenderingContext2D;
@@ -58,9 +62,9 @@ function twigs(c: C, r: R, side: number, reach: number, each: number, wood: stri
 function twice(c: C, seed: number, fn: (r: R, lum: number, k: number) => void) {
   c.save(); c.translate(256, 256); c.scale(0.94, 0.94); c.rotate(0.1); c.translate(-256, -250); fn(rng(seed), 17, 0.6); c.restore(); fn(rng(seed + 9), 27, 1);
 }
-const rainSpray = (c: C) => twice(c, 3, (r, lum, k) => twigs(c, r, 7, 345, 4, hsl(36, 22, lum * 0.8), (x, y, a) => { if (r() < 0.55 + 0.35 * k) bipinnate(c, r, x, y, a, 62 + r() * 26, lum + r() * 8, 7.4); }));
+const rainSpray = (c: C, seed: number) => twice(c, seed, (r, lum, k) => twigs(c, r, 7, 345, 4, hsl(36, 22, lum * 0.8), (x, y, a) => { if (r() < 0.55 + 0.35 * k) bipinnate(c, r, x, y, a, 62 + r() * 26, lum + r() * 8, 7.4); }));
 /** Angsana: feather leaves with broad pointed leaflets that alternate left and right. */
-const broadSpray = (c: C) => twice(c, 12, (r, lum, k) => twigs(c, r, 7, 335, 3, hsl(45, 20, lum * 0.9), (x, y, a0) => {
+const broadSpray = (c: C, seed: number) => twice(c, seed, (r, lum, k) => twigs(c, r, 7, 335, 3, hsl(45, 20, lum * 0.9), (x, y, a0) => {
   if (r() > 0.6 + 0.4 * k) return; const n = 7, len = 88 + r() * 34, l0 = lum + r() * 8, hue = 80 + r() * 15, bend = (r() - 0.5) * 1.1; let px = x, py = y;
   for (let j = 1; j <= n; j++) {
     const a = a0 + bend * j / n, qx = px + cos(a) * len / n, qy = py + sin(a) * len / n; line(c, 1.5, hsl(72, 30, l0), px, py, qx, qy); px = qx; py = qy;
@@ -174,34 +178,8 @@ function hedge(c: C, r: R) {
     for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) if (x + ox > -50 && x + ox < 562 && y + oy > -50 && y + oy < 562) leaf(c, x + ox, y + oy, a, 40 * k, 20 * k, col, rib, 0.42);
   }
 }
-/** Bark, painted per pixel from noise that tiles. */
-function bark(d: Uint8ClampedArray, S: number, kind: number, r: R) {
-  const N = 64, g = Float32Array.from({ length: N * N }, r), at = (x: number, y: number) => g[((y % N) + N) % N * N + ((x % N) + N) % N];
-  const noise = (x: number, y: number, fx: number, fy: number) => { x *= fx; y *= fy; const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), m = (k: number, f: number) => ((k % f) + f) % f; const p = (p: number, q: number) => at(m(p, fx), m(q, fy) + fx); return (p(i, j) * (1 - u) + p(i + 1, j) * u) * (1 - v) + (p(i, j + 1) * (1 - u) + p(i + 1, j + 1) * u) * v; };
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const u = x / S, v = y / S, big = noise(u, v, 4, 3), mid = noise(u, v, 16, 9), fine = noise(u, v, 61, 47); let l: number, R1: number, G1: number, B1: number;
-    if (kind === 0) { // rain tree: near black furrows between corky ridges, green film and pale lichen
-      const w = u + 0.05 * (noise(u, v, 4, 6) - 0.5) + 0.045 * (noise(u, v, 13, 15) - 0.5), row = noise(u, v, 9, 7), tri = (q: number) => Math.abs(((q % 1) + 1) % 1 - 0.5) * 2;
-      const long = Math.pow(tri(w * 13), 4) * clamp(noise(u, v, 13, 6) * 2.2 - 0.35, 0.1, 1), fork = Math.pow(tri(w * 13 + v * 5 + row * 2), 7) * clamp(row * 2 - 0.5, 0, 1), over = Math.pow(tri(v * 9 + row * 3 + noise(u, v, 13, 9)), 9) * clamp(noise(u, v, 13, 11) * 2.4 - 0.9, 0, 1);
-      const deep = clamp(Math.max(long, 0.9 * fork, 0.8 * over) + 0.25 * (0.5 - fine), 0, 1);
-      l = clamp(1.05 - 0.8 * deep, 0.16, 1.1) * (0.62 + 0.3 * mid + 0.3 * fine);
-      const moss = clamp((big - 0.45) * 2.6, 0, 1) * 0.6, lich = clamp((noise(u, v, 9, 8) - 0.74) * 6, 0, 1) * clamp(1 - deep * 2, 0, 1) * 0.6;
-      R1 = 88 - 20 * moss + 60 * lich; G1 = 79 + 5 * moss + 66 * lich; B1 = 67 - 24 * moss + 54 * lich;
-    } else if (kind === 1) { // pale flaky bark
-      l = 0.72 + 0.26 * mid + 0.2 * fine - 0.35 * clamp((noise(u, v, 26, 8) - 0.7) * 5, 0, 1); const m = clamp((big - 0.5) * 3, 0, 1);
-      R1 = 132 - 26 * m; G1 = 122 - 12 * m; B1 = 104 - 30 * m;
-    } else { // palm: ring scars
-      const w = v * 7 + 0.22 * (noise(u, v, 3, 7) - 0.5) + 0.1 * (noise(u, v, 9, 21) - 0.5), ring = Math.abs(((w % 1) + 1) % 1 - 0.5) * 2, faint = 0.12 + 0.3 * noise(u, v, 2, 7);
-      l = 0.8 + 0.2 * mid + 0.16 * fine - faint * Math.pow(ring, 7) - 0.16 * clamp((noise(u, v, 34, 5) - 0.66) * 4, 0, 1); const m = clamp((big - 0.5) * 3, 0, 1); R1 = 150 - 20 * m; G1 = 145 - 12 * m; B1 = 132 - 26 * m;
-    }
-    const o = (y * S + x) * 4; d[o] = R1 * l; d[o + 1] = G1 * l; d[o + 2] = B1 * l; d[o + 3] = 255;
-  }
-}
-
-/** The first three layers. */
-export function paintBark(S: number): Uint8Array<ArrayBuffer> { const out = new Uint8Array(S * S * 12); for (let k = 0; k < 3; k++) bark(new Uint8ClampedArray(out.buffer, k * S * S * 4, S * S * 4), S, k, rng(k + 31)); return out; }
-/** All layers, with room for the bark. */
-export function paintLeaves(S: number): Uint8Array<ArrayBuffer> {
+/** All layers, painted. */
+function paintLeaves(S: number): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(S * S * 4 * LAYERS), keep: HTMLCanvasElement[] = [];
   const paint = (layer: number, fn: (c: C, r: R) => void) => {
     const cv = makeCanvas(S, S), c = cv.getContext('2d', { willReadFrequently: true })!; c.scale(S / 512, S / 512);
@@ -211,15 +189,44 @@ export function paintLeaves(S: number): Uint8Array<ArrayBuffer> {
     m0 /= a; m1 /= a; m2 /= a;
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = (y * S + x) * 4, o = ((S - 1 - y) * S + x + layer * S * S) * 4, k = px[i + 3] > 100; data[o] = k ? px[i] : m0; data[o + 1] = k ? px[i + 1] : m1; data[o + 2] = k ? px[i + 2] : m2; data[o + 3] = px[i + 3]; }
   };
-  paint(L.rain, rainSpray); paint(L.broad, broadSpray); paint(L.temb, tembSpray);
+  paint(L.rain, (c) => rainSpray(c, 3)); paint(L.rain2, (c) => rainSpray(c, 8)); paint(L.broad, (c) => broadSpray(c, 12)); paint(L.broad2, (c) => broadSpray(c, 21)); paint(L.temb, tembSpray); paint(L.temb2, tembSpray);
   paint(L.massFine, (c, r) => mass(c, keep[L.rain], r, 9, 2, 0.25)); paint(L.massBroad, (c, r) => mass(c, keep[L.broad], r, 9, 2, 0.28));
   paint(L.frond, frond); paint(L.blade, blade); paint(L.fern, ferns); paint(L.frangi, frangi); paint(L.bougain, bougain); paint(L.flame, flame); paint(L.shrub, shrubSpray); paint(L.hedge, hedge);
   return data;
 }
-export function makeLeafTexture(S: number): THREE.DataArrayTexture {
-  const data = part('leaves', () => paintLeaves(S)); data.set(part('bark', () => paintBark(S)));
-  const t = new THREE.DataArrayTexture(data, S, S, LAYERS);
-  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
-  return t;
+
+/** One of the packed pictures, n x n pixels. The colour is opaque and the cover apart, because a canvas forgets the colour of clear pixels. */
+async function pixels(file: Blob | null, n: number): Promise<Uint8ClampedArray> {
+  if (!file) throw new Error('no file'); const i = await createImageBitmap(file), c = makeCanvas(n, n).getContext('2d', { willReadFrequently: true })!; c.drawImage(i, 0, 0, n, n); i.close(); return c.getImageData(0, 0, n, n).data;
+}
+/** Colour and cover, for a worker; files = leaves, leaves.a, leaves.d. Pictures run downwards, textures up. */
+export async function loadLeaves(files: (Blob | null)[], low: boolean): Promise<Uint8Array> {
+  const S = low ? 256 : 512, W = S * 4;
+  try {
+    const [c, a] = await Promise.all([pixels(files[0], W), pixels(files[1], W)]), out = new Uint8Array(S * S * 4 * LAYERS);
+    for (let l = 0; l < LAYERS; l++) for (let y = 0; y < S; y++) { let i = (((l >> 2) * S + y) * W + (l & 3) * S) * 4, o = ((S - 1 - y) * S + l * S * S) * 4; for (let x = 0; x < S; x++, i += 4, o += 4) { out[o] = c[i]; out[o + 1] = c[i + 1]; out[o + 2] = c[i + 2]; out[o + 3] = a[i]; } }
+    return out;
+  } catch (e) { console.warn('painted leaves instead of scanned ones:', e); return paintLeaves(S); }
+}
+/** Lean towards +u, +v, light let through, a number for each leaf; half the size of the colour. */
+export async function loadFields(files: (Blob | null)[], low: boolean): Promise<Uint8Array> {
+  const S = low ? 128 : 256, W = S * 8;
+  try {
+    const d = await pixels(files[2], W), out = new Uint8Array(S * S * 4 * LAYERS);
+    for (let l = 0; l < LAYERS; l++) for (let k = 0; k < 4; k++) for (let y = 0; y < S; y++) { let i = (((k >> 1) * 4 * S + (l >> 2) * S + y) * W + (k & 1) * 4 * S + (l & 3) * S) * 4, o = ((S - 1 - y) * S + l * S * S) * 4 + k; for (let x = 0; x < S; x++, i += 4, o += 4) out[o] = d[i]; }
+    return out;
+  } catch { return plainFields(S); }
+}
+/** For painted leaves: flat, and numbered in small patches. */
+function plainFields(S: number) { const r = rng(9), g = Array.from({ length: 1024 }, r), out = new Uint8Array(S * S * 4 * LAYERS); for (let i = 0, o = 0; o < out.length; i++, o += 4) { out[o] = out[o + 1] = 128; out[o + 2] = 160; out[o + 3] = 255 * g[(Math.floor((i % S) / S * 32) + 32 * Math.floor(((i / S) % S) / S * 32)) & 1023]; } return out; }
+
+const stack = (data: Uint8Array, S: number, srgb: boolean) => {
+  const t = new THREE.DataArrayTexture(data as Uint8Array<ArrayBuffer>, S, S, LAYERS);
+  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+};
+export interface LeafTex { colour: THREE.DataArrayTexture; field: THREE.DataArrayTexture; size: number }
+export function makeLeafTexture(low: boolean): LeafTex {
+  const S = low ? 256 : 512, colour = stack(part('leaves', () => paintLeaves(S)), S, true), field = stack(part('bark', () => plainFields(S / 2)), S / 2, false);
+  colour.anisotropy = low ? 1 : 4; return { colour, field, size: S };
 }

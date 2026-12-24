@@ -1,11 +1,13 @@
-// Trees. ?d=flora an avenue; &row=1 one of each kind with a 1.7 m post; &field=1 3000 trees for timing; &tex=1 the painted leaf pictures; &still=1 freezes the level choice.
+// Trees. ?d=flora an avenue; &row=1 one of each kind with a 1.7 m post; &field=1 3000 trees for timing; &tex=1 the leaf pictures (&painted=1 the painted ones, for when the files cannot be loaded); &still=1 freezes the level choice.
 import * as THREE from 'three';
 import type { Stage } from '../gallery';
 import type { Ctx } from '../../core/types';
 import { G, rng } from '../../core/shared';
 import { FLORA, createFlora, type FloraKind } from '../../world/flora';
+import { partsDone, startParts } from '../../world/parts';
 
-export function demo(s: Stage) {
+export async function demo(s: Stage) {
+  if (!s.params.has('painted')) { startParts(Promise.resolve(s.quality.tier), 'single'); await partsDone('leaves', 'bark', 'trees', 'bigtrees'); }
   const t0 = performance.now(), P = s.params, kinds = Object.keys(FLORA) as FloraKind[], flora = createFlora(s.quality), r = rng(4); console.info('flora made in', Math.round(performance.now() - t0), 'ms');
   s.scene.add(flora.group); (window as unknown as Record<string, unknown>).flora = flora;
   const rain = +(P.get('rain') ?? 0); G.uWind.value = +(P.get('wind') ?? 0.35 + rain); s.sun.intensity *= 1 - 0.75 * rain;

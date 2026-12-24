@@ -136,9 +136,11 @@ broad2 = lambda: spray(21, lambda s, x, y, a, l, d, t, n: plume(s, x, y, a, l, d
 def tuft(seed, shoots):
     """Tembusu: upright shoots with narrow glossy leaves in opposite pairs, yellow-green at the tips."""
     s = Sheet(seed, .4); r = s.r
+    stem = arc(256, 509, -PI / 2 + r.normal(0, .05), 460, r.normal(0, .25), 13)
     for dim in (.42, .68, 1.):
         for i in r.permutation(shoots):
-            f = i / (shoots - 1) - .5; a = -PI / 2 + f * 1.05 + r.normal(0, .07); p = arc(256 + f * 40, 509, a, r.uniform(330, 470) * (1 - .3 * abs(f)), f * r.uniform(-.5, .5), 13); last = next((j for j in range(1, 14) if not s.inside(p[j][0] + cos(a) * 30, p[j][1] + sin(a) * 30)), 14)
+            side = 0 if i == 0 else 1 if i % 2 else -1; h = i / shoots; fx, fy = stem[int(1 + h * 8)] if side else stem[0] # one stem; shoots leave it left and right and turn up
+            a = -PI / 2 + side * r.uniform(.65, 1.) + r.normal(0, .06); p = arc(fx, fy, a, r.uniform(250, 330) * (1.05 - .55 * h), -side * r.uniform(.3, .8), 13) if side else stem; last = next((j for j in range(1, 14) if not s.inside(p[j][0] + cos(a) * 30, p[j][1] + sin(a) * 30)), 14)
             s.twig(p[:last], 3.2, 1.1, np.array(WOOD) * dim)
             for j in range(3, last):
                 t = j / 13; b = way(p, j); num = r.uniform(.08, 1); turn = r.normal(0, .35)
@@ -146,8 +148,8 @@ def tuft(seed, shoots):
                     l = (41 - 14 * t) * r.uniform(.8, 1.2); c = green(r, TEMB, .15 + .75 * t * t, dim); aa = b + e * (1.15 - .55 * t) + r.normal(0, .15)
                     if s.inside(p[j][0] + cos(aa) * l, p[j][1] + sin(aa) * l): s.stamp(GLOSSY[r.integers(4)], *p[j], aa, l, l * .36, c, bend=e * r.uniform(-.05, .18), roll=turn * e + r.normal(0, .4), pitch=r.normal(0, .3), num=num, flip=e < 0)
     return s.finish()
-temb = lambda: tuft(5, 9)
-temb2 = lambda: tuft(17, 8)
+temb = lambda: tuft(5, 10)
+temb2 = lambda: tuft(17, 9)
 
 def paste(s, tile, x, y, a, l, dim, num):
     """A finished spray as one leaf of something bigger."""
@@ -155,8 +157,8 @@ def paste(s, tile, x, y, a, l, dim, num):
 def mass(seed, tiles, n, size):
     """Boughs from their hub outwards with sky between them: what the middle distance wears."""
     s = Sheet(seed); r = s.r
-    hubs = [(256, 256)] + [(256 + cos(i * 2.4 + seed) * q, 256 + sin(i * 2.4 + seed) * q) for i in range(1, n) for q in [50 + 150 * np.sqrt(i / n) * r.uniform(.85, 1.1)]]; high = r.uniform(.62, 1.3, n) # some boughs stand up into the light, others hang back
-    for dim, m in ((.38, .6), (.68, .5), (1., .8)):
+    hubs = [(256, 256)] + [(256 + cos(i * 2.4 + seed) * q, 256 + sin(i * 2.4 + seed) * q) for i in range(1, n) for q in [30 + 178 * np.sqrt(i / n) * r.uniform(.8, 1.12)]]; high = r.uniform(.5, 1.45, n) # some boughs stand up into the light, others hang back
+    for dim, m in ((.38, .5), (.68, .45), (1., .75)):
         for (hx, hy), h in zip(hubs, high):
             hx, hy = hx + r.normal(0, 10), hy + r.normal(0, 10); spin = r.random() * 7; f = r.integers(3, 5)
             for j in range(f):
@@ -164,8 +166,8 @@ def mass(seed, tiles, n, size):
                 a = spin + j / f * 2 * PI + r.normal(0, .25); l = size * r.uniform(.75, 1.25); x, y = hx + cos(a) * l, hy + sin(a) * l
                 if 8 < x < 504 and 8 < y < 504: paste(s, tiles[r.integers(len(tiles))], hx - cos(a) * l * .15, hy - sin(a) * l * .15, a, l, dim * h * r.uniform(.8, 1.2), r.uniform(.08, 1))
     return s.finish()
-massFine = lambda: mass(31, [made('rain'), made('rain2')], 12, 88)
-massBroad = lambda: mass(44, [made('broad'), made('broad2')], 12, 94)
+massFine = lambda: mass(31, [made('rain'), made('rain2')], 19, 60)
+massBroad = lambda: mass(44, [made('broad'), made('broad2')], 19, 64)
 
 def frond():
     """Palm leaf along the picture's height; the strip that wears it is about 1.25 m wide and 4.4 m long."""
@@ -184,11 +186,11 @@ def blade():
     for side in (-1, 1):
         at = 505.
         while at > 8:
-            h = 8 + r.random() ** 2 * 85; on = (e == side) & (v <= at) & (v > at - h); g = r.uniform(.94, 1.0); edge = np.where(on, np.clip((half * g - d) * s.k, 0, 1), 1); deep = r.uniform(.0, .75); gap = r.uniform(1., 7.) * np.clip(d / half - deep, 0, 1)
+            h = 8 + r.random() ** 2 * 85; on = (e == side) & (v <= at) & (v > at - h); g = r.uniform(.94, 1.0); edge = np.where(on, np.clip((half * g - d) * s.k, 0, 1), 1); deep = r.uniform(.0, .75); gap = r.uniform(1., 7. if r.random() < .6 else 20.) * np.clip(d / half - deep, 0, 1)
             cov = np.where(on, edge * np.clip((at - v - gap) * s.k, 0, 1) if r.random() < .7 else edge, cov); lean = np.where(on, r.normal(0, .3), lean); num = np.where(on, r.uniform(.1, 1), num); tone = np.where(on, r.normal(1, .08), tone); at -= h
     big = np.asarray(Image.fromarray((r.random((20, 14)) * 255).astype(np.uint8)).resize((n, n), Image.BICUBIC), np.float32) / 255; vein = sin(v * 2 * PI / 3.1) * .07 + sin(v * 2 * PI / 13.) * .035; q = d / np.maximum(half, 1); brown = np.clip((q - .93 + (big - .5) * .16) * 16, 0, 1); rib = np.clip((9.5 - y * 0 + (y - 512) * .012 - d) / 1.5, 0, 1)
-    c = np.array((.050, .090, .021), np.float32)[None, None] * (tone * (1 + vein) * (.78 + .44 * big))[..., None]; c = c * (1 + np.stack([.35 * (1 - q), .22 * (1 - q), .1 * (1 - q)], 2)); c = c * (1 - brown[..., None]) + np.array((.13, .085, .035), np.float32) * brown[..., None]; c = c * (1 - rib[..., None]) + np.array((.15, .16, .055), np.float32) * rib[..., None]
-    cov = np.maximum(cov * (t > 0), rib * (y > 10)); s.d = np.concatenate([c, np.ones((n, n, 1)), (e * .22 * (1 - rib) + vein)[..., None], (lean * (1 - rib))[..., None], ((1 - rib) * (.85 - .4 * brown))[..., None], np.where(rib > .5, .5, num)[..., None]], 2).astype(np.float32) * cov[..., None]; return s.finish()
+    c = np.array((.034, .068, .017), np.float32)[None, None] * (tone * (1 + vein) * (.78 + .44 * big))[..., None]; c = c * (1 + np.stack([.35 * (1 - q), .22 * (1 - q), .1 * (1 - q)], 2)); c = c * (1 - brown[..., None]) + np.array((.13, .085, .035), np.float32) * brown[..., None]; c = c * (1 - rib[..., None]) + np.array((.15, .16, .055), np.float32) * rib[..., None]
+    cov = np.maximum(cov * (t > 0), rib * (y > 10)); s.d = np.concatenate([c, np.ones((n, n, 1)), (e * .22 * (1 - rib) + vein)[..., None], (lean * (1 - rib))[..., None], ((1 - rib) * (.62 - .3 * brown))[..., None], np.where(rib > .5, .5, num)[..., None]], 2).astype(np.float32) * cov[..., None]; return s.finish()
 def fern():
     """Left half: a strap of the bird's-nest fern. Right half: a hanging fern."""
     s = Sheet(10); r = s.r; n = S * SS; y, x = np.mgrid[0:n, 0:n].astype(np.float32) / s.k; dx = x - 128; d = np.abs(dx); t = np.clip((509 - y) / 500, 0, 1); half = 98 * np.clip(sin(PI * np.minimum(1, t * .9 + .07)), 1e-4, 1) ** .7 + sin(t * 31 + np.sign(dx) * 1.7 + 3 * sin(t * 5)) * 2.6 + sin(t * 11 + np.sign(dx)) * 3
@@ -212,10 +214,10 @@ def frangi():
 def bougain():
     """A cane of bougainvillea: three veined bracts round each small pale flower."""
     s = Sheet(12); r = s.r; at = lambda t: (256 + sin(t * 4) * 30, 508 - t * 455); s.twig([at(i / 14) for i in range(15)], 5, 1.5, WOOD)
-    for i in range(70): x, y = at(r.random() ** .8); a = r.random() * 7; l = r.uniform(34, 52); s.stamp(OVATE[r.integers(3)], np.clip(x + r.normal(0, 70), 60, 452), np.clip(y + r.normal(0, 25), 60, 500), a, l, l * .55, green(r, SHRUB, .35, .8), roll=r.normal(0, .5), pitch=r.normal(0, .3), num=r.uniform(.1, 1), bend=r.normal(0, .1))
-    for i in range(135):
+    for i in range(105): x, y = at(r.random() ** .8); a = r.random() * 7; l = r.uniform(34, 52); s.stamp(OVATE[r.integers(3)], np.clip(x + r.normal(0, 70), 60, 452), np.clip(y + r.normal(0, 25), 60, 500), a, l, l * .55, green(r, SHRUB, .35, .8), roll=r.normal(0, .5), pitch=r.normal(0, .3), num=r.uniform(.1, 1), bend=r.normal(0, .1))
+    for i in range(105):
         t = r.random() if i > 50 else i / 50; x0, y0 = at(t); w = 105 * (.5 + .5 * sin(t * PI)); x, y = np.clip(x0 + r.normal(0, w * .75), 34, 478), np.clip(y0 + r.normal(0, 34), 34, 482); a0 = r.random() * 7; dim = .5 if i < 45 else r.uniform(.8, 1.1); num = r.uniform(.1, 1); old = r.random()
-        c = np.array((.40, .022, .130) if old > .12 else (.42, .13, .17)) * dim * r.normal(1, .1); sq = r.uniform(.55, 1); tilt = r.random() * 7
+        c = np.array((.27, .028, .185) if old > .09 else (.33, .13, .20)) * dim * r.normal(1, .1); sq = r.uniform(.55, 1); tilt = r.random() * 7
         for k in range(3): a = a0 + k * 2.09 + r.normal(0, .2); l = 34 * (1 - (1 - sq) * cos(a - tilt) ** 2); s.stamp(PETAL[r.integers(3)], x, y, a, l, 28, c * r.normal(1, .08), roll=r.normal(0, .5), pitch=r.uniform(.1, .5), num=num, bend=r.normal(0, .08), cast=.3)
         if r.random() < .5: s.stamp(PETAL[0], x - 3, y, 0, 6, 6, (.62, .58, .40), num=num, cast=0)
     return s.finish()

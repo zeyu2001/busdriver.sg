@@ -1,6 +1,8 @@
 // Shaders for props: one lit material for everything solid, one for glass, one for glows, shades and steam.
 import * as THREE from 'three';
 import { G } from '../../core/shared';
+import { shared } from '../buildings/glass';
+import { SCAN_GLSL } from '../scans';
 import { SIZE, SLOTS, cellBox } from './art';
 
 /** Per item: iP = seed, state, variant, stretch in metres. iS = text slots tall, strip A, strip B, wide (-1 = none). */
@@ -101,6 +103,16 @@ else if (pk == 11) pBase *= .75 + .5 * pnoise(vec2(vAuv.x * 30., vAuv.y * 80.));
 else if (pk == 17) { vec2 q = vAuv * 34.; float s = 1. - smoothstep(.2, .7, length(fwidth(q))); pBase *= 1. - .78 * mix(.32, 1. - smoothstep(.25, .33, length(fract(q) - .5)), s); }
 pBase = max(vec3(0.), mix(vec3(dot(pBase, vec3(.2126, .7152, .0722))), pBase, 1.25)) * .86; // the film curve washes colours out; push back
 if (pk == 18) pBase = well(vAuv, vCol.rgb);
+float pDirt = 0.;
+#ifdef WORN
+if ((pk < 9 || pk == 14) && vMt.w < 1.5 && vMt.z < .5) { // paint that has stood outside: dust in patches, runs, chips down to primer and rust; bare concrete shows its real grain
+  vec3 gn = abs(normalize(cross(dFdx(vPw), dFdy(vPw)))); vec2 q = gn.y > .7 ? vPw.xz : vec2(gn.z > gn.x ? vPw.x : vPw.z, vPw.y); float px = max(length(dFdx(vPw)), length(dFdy(vPw))), sideF = 1. - smoothstep(.5, .8, gn.y), lum = dot(pBase, vec3(.3, .6, .1)), sat = max(pBase.r, max(pBase.g, pBase.b)) - min(pBase.r, min(pBase.g, pBase.b));
+  vec4 a = texture(uTex, vec3(q / 1.3, 0.)); float ru = texture(uTex, vec3(q / vec2(.6, 4.) + .3, 0.)).g; pDirt = .22 * a.a * a.a + sideF * .3 * smoothstep(.45, .95, ru) * (.4 + .6 * a.a);
+  if (vMt.x > .74 && vMt.y < .2 && sat < .16) { vec2 u = q * vec2(1., -1.) / 1.6; pBase *= mix(vec3(1.), scanColor(SC_CONCRETE, u).rgb / SM_CONCRETE, .75 * (1. - smoothstep(.02, .08, px))); }
+  else if (vMt.y > .05 || vMt.x < .7) { float ch = texture(uTex, vec3(q / .34 + .7, 0.)).a * .6 + texture(uTex, vec3(q / .11, 0.)).a * .4, in3 = 1. - smoothstep(.003, .012, px); float bare = smoothstep(.86, .885, ch) * in3 * step(.04, lum); pBase = mix(pBase, mix(vec3(.16, .075, .035), vec3(.3, .29, .27), step(.5, a.r)), bare * .8); pDirt += bare * .4; }
+  pBase = mix(pBase * (1. - .7 * pDirt), vec3(.19, .175, .145) * (.5 + lum), pDirt * .4);
+}
+#endif
 float pWet = uWet * smoothstep(.35, .95, vUp);
 diffuseColor.rgb = pBase * vKk.w * vCol.a * (1. - .3 * pWet);`;
 const EMIT = /* glsl */`
@@ -115,13 +127,15 @@ const share = () => ({ uTime: G.uTime, uNight: G.uNight, uWind: G.uWind, uWet: G
 /** over = things that hang over the road: they thin out when that camera is about to fly into them, else one sign fills the screen. */
 export function solidMaterial(low: boolean, art: THREE.Texture, text: THREE.Texture, over = false): THREE.Material {
   const m = low ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial();
+  if (!low) m.defines = { ...m.defines, WORN: '' };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, share(), { uArt: { value: art }, uText: { value: text }, uDigits: { value: cellBox('digits') }, uNone: { value: ['tallNo', 'nameNo', 'ledNo', 'wideNo', 'greenNo'].map(cellBox) } });
+    Object.assign(s.uniforms, share(), low ? {} : shared, { uArt: { value: art }, uText: { value: text }, uDigits: { value: cellBox('digits') }, uNone: { value: ['tallNo', 'nameNo', 'ledNo', 'wideNo', 'greenNo'].map(cellBox) } });
     if (over) { s.uniforms.uCut = uCut; s.vertexShader = 'varying float vRise;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRise = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).y - cameraPosition.y;'); }
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT).replace('#include <beginnormal_vertex>', VBODY)
       .replace('#include <begin_vertex>', 'vec3 transformed = propHidden() ? vec3(0.) : propMove(propStretch(position), normal);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (over ? 'uniform float uCut; varying float vRise;\n' : '') + FRAG).replace('#include <color_fragment>', (over ? 'if (uCut > 0. && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < uCut * smoothstep(-2.6, -1.4, vRise) * (1. - smoothstep(8.5, 12., length(vViewPosition)))) discard;\n' : '') + COLOR)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vMt.x, min(vMt.x, .14), pWet * .8);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMt.y;').replace('#include <emissivemap_fragment>', EMIT);
+    if (!low) s.vertexShader = 'varying vec3 vPw;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvPw = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (over ? 'uniform float uCut; varying float vRise;\n' : '') + (low ? '' : 'precision highp sampler2DArray; uniform sampler2DArray uTex; varying vec3 vPw;\n' + SCAN_GLSL) + FRAG).replace('#include <color_fragment>', (over ? 'if (uCut > 0. && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < uCut * smoothstep(-2.6, -1.4, vRise) * (1. - smoothstep(8.5, 12., length(vViewPosition)))) discard;\n' : '') + COLOR)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(min(1., vMt.x + pDirt * .55), min(vMt.x, .14), pWet * .8);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMt.y;').replace('#include <emissivemap_fragment>', EMIT);
   };
   m.customProgramCacheKey = () => 'props-solid-' + low + over; return m;
 }

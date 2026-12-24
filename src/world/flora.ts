@@ -5,10 +5,11 @@ import type { Ctx, Quality, System } from '../core/types';
 import { unflat } from './flat';
 import { grow } from './flora/grow';
 import { bakeFar, planFar, type FarSet } from './flora/impostor';
-import { depthPass, farMaterial, proxyShadowMaterial, shadowMaterial, treeMaterial, uAA, uEye } from './flora/material';
+import { depthPass, farMaterial, litterMaterial, proxyShadowMaterial, shadowMaterial, treeMaterial, uAA, uEye, uScan } from './flora/material';
 import { CROWNED, type FloraKind } from './flora/species';
 import { makeLeafTexture } from './flora/tex';
 import { part } from './parts';
+import { scans } from './scans';
 
 export type { FloraKind };
 /** Metres at scale 1. crown = width across, trunk = radius for collision (0 = nothing to hit). */
@@ -59,8 +60,7 @@ interface Chunk { kind: number; items: Float32Array; seeds: Float32Array; x: num
 
 export function createFlora(q: Quality): Flora {
   const low = q.tier === 'low', high = !low, far = q.tier === 'high' ? 1 : q.tier === 'mid' ? 0.8 : 0.6, group = new THREE.Group(); group.name = 'flora';
-  const size = low ? 256 : 512, tex = makeLeafTexture(size); tex.anisotropy = low ? 1 : 4;
-  const mat = treeMaterial(tex, size, high, 'one'), lit = treeMaterial(tex, size, high, 'lit'), pre = depthPass(tex, size, high), depth = shadowMaterial(tex), shadows = q.shadowSize > 0, castR = q.tier === 'high' ? 115 : 90;
+  const tex = makeLeafTexture(low), mat = treeMaterial(tex, high, 'one'), lit = treeMaterial(tex, high, 'lit'), pre = depthPass(tex, high), depth = shadowMaterial(tex.colour), shadows = q.shadowSize > 0, castR = q.tier === 'high' ? 115 : 90;
   const dist = KINDS.map((k) => { const [a, b, c] = reach(k); return low ? [0, b * 0.42, c * far] : [a * far, b * far, c * far]; });
   const all = { ...part('bigtrees', () => grow(low, true)), ...part('trees', () => grow(low, false)) }, grown = KINDS.map((k) => all[k]!);
   const fine = grown.map((g) => (g.near ? { tris: g.near.tris, geo: unflat(g.near.geo) } : null)), coarse = grown.map((g) => ({ tris: g.mid.tris, geo: unflat(g.mid.geo) }));
@@ -69,9 +69,10 @@ export function createFlora(q: Quality): Flora {
   const cast = !shadows || low ? [] : coarse.map((g, i) => { const own = grown[i].cast; return shadowOnly(new Batch(own ? unflat(own.geo) : g.geo, mat, 1024, own ? own.tris : g.tris), depth); });
   for (const b of [...near, ...mid]) b.mesh.receiveShadow = shadows;
   let proxy: Batch | null = null;
-  if (shadows && low) { const g = proxyGeometry(); proxy = shadowOnly(new Batch(g, mat, 512, 8), proxyShadowMaterial(tex)); }
-  const plan = planFar(grown.map((g) => g.mid.size), BIG, low); let farSet: FarSet | null = null, farB: Batch | null = null;
-  for (const b of [...near, ...mid, ...cast, ...(proxy ? [proxy] : [])]) group.add(b.mesh);
+  if (shadows && low) { const g = proxyGeometry(); proxy = shadowOnly(new Batch(g, mat, 512, 8), proxyShadowMaterial(tex.colour)); }
+  const litter = new Batch(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), litterMaterial(), 256, 2); litter.mesh.receiveShadow = shadows; litter.mesh.renderOrder = 1;
+  const plan = planFar(grown.map((g) => g.mid.size), BIG, KINDS.map((k) => k === 'traveller'), low); let farSet: FarSet | null = null, farB: Batch | null = null;
+  for (const b of [...near, ...mid, ...cast, litter, ...(proxy ? [proxy] : [])]) group.add(b.mesh);
 
   const chunks = new Map<string, Chunk>(), eye = uEye.value, last = new THREE.Vector3(1e9, 0, 0), dir = new THREE.Vector3(0, 0, 1), lastDir = new THREE.Vector3();
   let dirty = true, wait = 0, pull = 1, cap = 4096;
@@ -79,7 +80,7 @@ export function createFlora(q: Quality): Flora {
 
   /** Sort every plant in reach by distance and hand it to its level: front to back, which also saves the GPU hidden leaves. */
   function sortOut(cam: THREE.PerspectiveCamera) {
-    const all = [...near, ...mid, ...cast]; for (const b of all) b.n = 0; if (farB) farB.n = 0; if (proxy) proxy.n = 0;
+    const all = [...near, ...mid, ...cast, litter]; for (const b of all) b.n = 0; if (farB) farB.n = 0; if (proxy) proxy.n = 0;
     const half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.hypot(1, cam.aspect)) + 0.16, ch = Math.cos(half), shh = Math.sin(half); let n = 0; from.length = 0;
     for (const c of chunks.values()) {
       const D = dist[c.kind][2]; if (Math.hypot(c.x - eye.x, c.z - eye.z) - c.r > D) continue;
@@ -100,6 +101,7 @@ export function createFlora(q: Quality): Flora {
       if (isNear) near[k].push(s, o, yaw, seed, 0, a);
       if (d < d1 + slack && (!isNear || d > a * 0.82 - slack) && (inView || d < 60)) mid[k].push(s, o, yaw, seed, d0 > 0 && inView ? a : 0, d1);
       if (farB && d > d1 * 0.82 - slack && (inView || !low)) farB.push(s, o, yaw, seed, d1, d2, k);
+      const foot = FLORA[KINDS[k]].trunk; if (foot && d < 75 + slack && inView && KINDS[k] !== 'hedge') litter.push(s, o, yaw, seed, foot * s[o + 3] * 0.9, foot * 1.5 + 0.75);
       const R = BIG[k] ? castR : castR * 0.4;
       if (d < R + slack) { if (cast.length) cast[k].push(s, o, yaw, seed, 0, R); else if (proxy && d < 60) { const f = FLORA[KINDS[k]], palm = k === KINDS.indexOf('palm') || k === KINDS.indexOf('royalpalm'); proxy.push(s, o, yaw, seed, f.crown * (palm ? -0.5 : 0.47), f.height * (palm ? 0.95 : 0.8)); } }
     }
@@ -117,15 +119,16 @@ export function createFlora(q: Quality): Flora {
     dropChunk(key) { if (chunks.delete(key)) dirty = true; },
     update(dt: number, ctx: Ctx) {
       if (!farSet) {
-        farSet = bakeFar(ctx.renderer, coarse.map((g) => g.geo), tex, plan); const p = new THREE.PlaneGeometry(2, 2);
-        farB = new Batch(p, farMaterial(farSet.colour, farSet.normals, farSet.ka, farSet.kb, farSet.tilt), 8192, 2, 9); group.add(farB.mesh);
+        const bark = scans(ctx.renderer, q); uScan.tScanC.value = bark.uniforms.tScanC.value; uScan.tScanD.value = bark.uniforms.tScanD.value;
+        farSet = bakeFar(ctx.renderer, coarse.map((g) => g.geo), tex.colour, plan, q.tier === 'high' ? 1536 : 1024); const p = new THREE.PlaneGeometry(2, 2);
+        farB = new Batch(p, farMaterial(farSet.colour, farSet.normals, farSet.ka, farSet.kb, farSet.tilt, farSet.size, high), 8192, 2, 9); group.add(farB.mesh);
       }
       ctx.camera.getWorldPosition(eye); ctx.camera.getWorldDirection(dir); wait -= dt;
       if (dirty || (wait <= 0 && (eye.distanceToSquared(last) > 4 || dir.dot(lastDir) < 0.9985 || pull !== 1))) { sortOut(ctx.camera); last.copy(eye); lastDir.copy(dir); dirty = false; wait = 0.08; }
     },
     dispose() {
-      for (const b of [...near, ...mid, ...cast, proxy, farB]) if (b) { b.geo.dispose(); (b.mesh.material as THREE.Material).dispose(); (b.mesh.customDepthMaterial as THREE.Material | undefined)?.dispose(); }
-      pre.dispose(); tex.dispose(); farSet?.dispose(); group.removeFromParent();
+      for (const b of [...near, ...mid, ...cast, litter, proxy, farB]) if (b) { b.geo.dispose(); (b.mesh.material as THREE.Material).dispose(); (b.mesh.customDepthMaterial as THREE.Material | undefined)?.dispose(); }
+      pre.dispose(); tex.colour.dispose(); tex.field.dispose(); farSet?.dispose(); group.removeFromParent();
     },
   };
 }

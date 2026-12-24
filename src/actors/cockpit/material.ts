@@ -2,7 +2,11 @@
 // so sun patches stay sharp without spending shadow-map texels on it. Glass is one small shader with rain, runs and wiped arcs.
 import * as THREE from 'three';
 import { G } from '../../core/shared';
+import { grimeTex } from '../shine';
 import type { Cab } from './cab';
+
+/** Grain value that says: this is skin. */
+export const SKIN_GRAIN = 0.34;
 
 export const LAMP = { none: 0, back: 1, left: 2, right: 3, frontOpen: 4, frontShut: 5, rearOpen: 6, rearShut: 7, beam: 8, bell: 9, tap: 10, reader: 11, needle: 12, brake: 13, saloon: 14, air: 15 } as const;
 
@@ -51,6 +55,7 @@ if(aLamp.y<1.5){ // moving parts: daylight from the windscreen, the side window 
 }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
 varying vec4 vSurf; varying vec3 vCab, vBind, vSunL, vGlowL; varying float vVis, vGlow, vUp;
+float cabSkin=0.;
 uniform vec4 uWin[3], uWall, uWheelS; uniform vec3 uBlind, uWheelC, uWheelN; uniform float uPost;
 ${detail ? NOISE : ''}
 float cabIn(float v,float a,float b,float s){ return smoothstep(a-s,a+s,v)*(1.-smoothstep(b-s,b+s,v)); }
@@ -76,7 +81,9 @@ float cabSun(){
   diffuseColor.rgb*=1.+vSurf.w*((a-.5)*.06+(b-.5)*.06+(c-.5)*.24);
   float rub=smoothstep(.95-vSurf.z,1.35-vSurf.z,a*.35+b*.4+c*.25)*step(.01,vSurf.z);
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.2+vec3(.05,.048,.044),rub*.6*(1.-smoothstep(.04,.3,diffuseColor.g)));
-  diffuseColor.rgb+=vec3(.030,.028,.024)*vSurf.w*smoothstep(.55,1.,vUp)*(.55+a*.45); }
+  cabSkin=1.-smoothstep(.004,.008,abs(vSurf.w-.34));
+  if(cabSkin>.5){ float k=cabNoise(vBind*58.+3.); diffuseColor.rgb=diffuseColor.rgb/max(1.+vSurf.w*((a-.5)*.06+(b-.5)*.06+(c-.5)*.24),.5)*mix(vec3(.93,.87,.85),vec3(1.09,1.12,1.13),a*.45+k*.35+b*.2); } // blotches, a little red, pores
+  else diffuseColor.rgb+=vec3(.030,.028,.024)*vSurf.w*smoothstep(.55,1.,vUp)*(.55+a*.45); }
 #else
 diffuseColor.rgb+=vec3(.026,.024,.021)*vSurf.w*smoothstep(.55,1.,vUp)+vec3(.04)*vSurf.z;
 #endif`)
@@ -86,7 +93,11 @@ diffuseColor.rgb+=vec3(.026,.024,.021)*vSurf.w*smoothstep(.55,1.,vUp)+vec3(.04)*
       // The sun is multiplied by the window mask right after three has worked out the light.
       .replace('#include <lights_fragment_begin>', 'float cabS=cabSun();\n' + THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', '$& directLight.color*=cabS;').replace('getSunLightInfo( sunLight, directLight );', '$& directLight.color*=cabS;'))
       .replace('#include <lights_fragment_maps>', /* glsl */`#include <lights_fragment_maps>
-{ float v=min(vVis,1.); irradiance*=v*mix(vec3(1.13,1.01,.87),vec3(1.),smoothstep(.1,.8,v)); radiance*=v*v; } // light that has bounced round the cab is warmer than the sky`);
+{ float v=min(vVis,1.); irradiance*=v*mix(vec3(1.13,1.01,.87),vec3(1.),smoothstep(.1,.8,v)); radiance*=v*v; } // light that has bounced round the cab is warmer than the sky`)
+      .replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
+#if defined(CAB_DETAIL) && NUM_DIR_LIGHTS > 0
+if(cabSkin>.5){ reflectedLight.directDiffuse*=mix(vec3(1.25,1.,.92),vec3(1.),smoothstep(.0,.55,dot(geometryNormal,directionalLights[0].direction))); reflectedLight.indirectDiffuse*=vec3(1.04,1.,.98); reflectedLight.directSpecular*=.7; }
+#endif`);
   };
   return m;
 }
@@ -95,7 +106,7 @@ export interface GlassUniforms { uWater: { value: number }; uWiped: { value: THR
 export function glassMaterial(u: GlassUniforms, detail: boolean): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: detail ? { CAB_DETAIL: '' } : {},
-    uniforms: { ...u, uTime: G.uTime, uNight: G.uNight, uRain: G.uRain },
+    uniforms: { ...u, uTime: G.uTime, uNight: G.uNight, uRain: G.uRain, uSunDir: G.uSunDir, ...(detail ? { tGrime: { value: grimeTex() } } : {}) },
     vertexShader: /* glsl */`
 #include <common>
 #include <skinning_pars_vertex>
@@ -112,7 +123,7 @@ void main(){
 #include <common>
 // vG: x kind (0 windscreen, 1 other window, 2 perspex, 3 smoked screen), y rain share, z distance to the frame in metres
 varying vec3 vG; varying vec2 vP; varying vec3 vV, vN;
-uniform float uTime, uNight, uRain, uWater, uBand, uSlip; uniform sampler2D uWiped; uniform vec4 uWipe[2]; uniform vec2 uArc;
+uniform vec3 uSunDir; uniform sampler2D tGrime; uniform float uTime, uNight, uRain, uWater, uBand, uSlip; uniform sampler2D uWiped; uniform vec4 uWipe[2]; uniform vec2 uArc;
 vec3 h3(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
 vec4 over(vec4 a, vec4 b){ float o=b.a+a.a*(1.-b.a); return vec4((b.rgb*b.a+a.rgb*a.a*(1.-b.a))/max(o,1e-4),o); }
 // A bead is a tiny lens: it shows the world upside down, so bright below and dark above, with one hard glint.
@@ -129,6 +140,13 @@ void main(){
   float px=max(length(dFdx(vP)),length(dFdy(vP))); vec3 V=normalize(vV); float fr=pow(1.-abs(dot(V,normalize(vN))),4.);
   vec4 o=vec4(.55,.66,.64,.014+.05*fr); float day=1.-uNight; o.rgb*=mix(.10,1.,day);
   o=over(o,vec4(vec3(.42,.41,.37)*mix(.08,1.,day),.13*smoothstep(.10,.0,vG.z)));                 // road film the blades never reach
+  #ifdef CAB_DETAIL
+  if(vG.x<1.5){ // film and wiper smears, hardly there until one looks towards the sun
+    float f=max(-dot(V,normalize((viewMatrix*vec4(uSunDir,0.)).xyz)),0.), sm=.25+.75*texture2D(tGrime,vP*.9).r+.5*texture2D(tGrime,vP.yx*2.3).g;
+    if(vG.x<.5) for(int i=0;i<2;i++){ vec4 q=uWipe[i]; vec2 d=vP-q.xy; float r=length(d), a=(atan(d.y,d.x)-uArc.x)/(uArc.y-uArc.x), w=smoothstep(q.z,q.z+.01,r)*smoothstep(q.w+.004,q.w-.004,r)*step(0.,a)*step(a,1.);
+      sm=mix(sm,.22+1.5*texture2D(tGrime,vec2(r*1.7+float(i)*.4,a*.12)).g+.5*smoothstep(.012,.0,abs(r-q.w)),w); }
+    o=over(o,vec4(vec3(1.,.97,.90)*mix(.06,.9,day),min(.5,sm*(.008+.17*pow(f,8.)*day)))); }
+  #endif
   if(vG.x<.5) o=over(o,vec4(.03,.09,.10,.42*smoothstep(uBand-.10,uBand+.03,vP.y)));             // shade band
   else if(vG.x>1.5&&vG.x<2.5){ o=vec4(vec3(.8,.86,.88)*mix(.09,1.,day),.045+.16*fr); float e=smoothstep(.007,.002,vG.z); o=over(o,vec4(vec3(.75,.88,.90)*mix(.12,.9,day),e*.55));
     float s=h3(floor(vec2(vP.x*7.+vP.y*3.,vP.x*-190.+vP.y*420.))).x; o=over(o,vec4(vec3(1.)*mix(.1,.9,day),.05*step(.93,s))); }

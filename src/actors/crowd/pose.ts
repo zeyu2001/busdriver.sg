@@ -85,10 +85,10 @@ function foot(p: Float32Array, k: Skel, s: number, x: number, lift: number, z: n
 
 // ---------------------------------------------------------------- standing and walking
 function stand(p: Float32Array, m: Mind, shift: number, breathe: number) {
-  const k = m.sk, st = m.st, fx = (k.hipX * m.g + 0.012 + st.wide), sw = shift * 0.026 * k.u, a = Math.abs(shift), free = shift > 0 ? 1 : 0; // weight on the left when shift > 0
-  p[0] = sw; p[1] = -0.008 * k.u - 0.004 * a; p[2] = -0.012 * k.u; set(p, QR, eul(0, 0.05 * shift, 0.045 * shift));
-  set(p, QC, eul(st.lean + breathe * 0.012, -0.06 * shift, -0.06 * shift)); set(p, QH, eul(st.nod - st.lean * 0.7, 0, 0.02 * shift));
-  for (const s of [0, 1]) { const f = s === free ? a : 0, g = s ? -1 : 1; foot(p, k, s, g * (fx + 0.018 * f), 0, 0.035 * f * k.u, 0, st.toe + 0.1 * f, 0, 0.12 + 0.12 * f); }
+  const k = m.sk, st = m.st, fx = (k.hipX * m.g + 0.012 + st.wide), sw = shift * 0.04 * k.u, a = Math.abs(shift), free = shift > 0 ? 1 : 0; // weight on the left when shift > 0
+  p[0] = sw; p[1] = -0.008 * k.u - 0.01 * a; p[2] = -0.012 * k.u; set(p, QR, eul(0, 0.08 * shift, 0.075 * shift));
+  set(p, QC, eul(st.lean + breathe * 0.012, -0.09 * shift, -0.105 * shift)); set(p, QH, eul(st.nod - st.lean * 0.7, 0, 0.02 * shift));
+  for (const s of [0, 1]) { const f = s === free ? a : 0, g = s ? -1 : 1; foot(p, k, s, g * (fx + 0.03 * f), 0, 0.075 * f * k.u, 0, st.toe + 0.24 * f, 0, 0.12 + 0.2 * f); }
 }
 const herm = (a: number, b: number, ma: number, mb: number, t: number) => { const t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * ma + (3 * t2 - 2 * t3) * b + (t3 - t2) * mb; };
 /** Metres covered by one full cycle (two steps) at this speed: longer and quicker steps as people speed up. */

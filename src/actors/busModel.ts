@@ -42,7 +42,7 @@ export function createBusModel(kind: BusKind, q: Quality): BusModel {
   const hi = q.tier !== 'low', f = makeForm(kind), retro = kind === 'retro', group = new THREE.Group(), body = new THREE.Group(); group.add(body);
   const px = hi ? 1024 : 512, wx = q.tier === 'high' ? 2048 : px, cvWrap = canvas(wx, wx), cvDecal = canvas(px, px), cvBlind = canvas(BLIND.w * (retro ? 4 : 1), BLIND.h * (retro ? 4 : 1));
   const tWrap = tex2(cvWrap), tDecal = tex2(cvDecal), tBlind = tex2(cvBlind); if (!retro) tBlind.magFilter = THREE.NearestFilter;
-  const M = makeMats({ livery: tWrap, decal: tDecal, blind: tBlind }, !retro, [BLIND.w, BLIND.h]);
+  const M = makeMats({ livery: tWrap, decal: tDecal, blind: tBlind }, !retro, [BLIND.w, BLIND.h], hi, f);
 
   const skin = new Skin(f, hi); buildShell(skin); dressShell(skin); mirrors(skin); const inside = buildSaloon(f, hi), geos: THREE.BufferGeometry[] = [];
   // One shared sphere for every part: see-through parts then sort as equals and draw in the order they were added.
@@ -107,7 +107,7 @@ export function createBusModel(kind: BusKind, q: Quality): BusModel {
 
   return {
     kind, group, setDoors, setWiper, setBlind, setLivery, setLights,
-    setSteer(r) { steer = r; spin(); }, setRoll(m) { roll = m; spin(); },
+    setSteer(r) { steer = r; spin(); }, setRoll(m) { roll = m; M.uOdo.value = m % 96; spin(); },
     setBody(p, r, h) { body.rotation.set(p, 0, r); body.position.set(0.6 * Math.sin(r), h + 0.6 * (1 - Math.cos(p)), -0.6 * Math.sin(p)); },
     setView(v) { const out = v === 'outside'; if (inCab === out) { inCab = !out; setDoors(dA, dB); } cab.visible = lamps.visible = blinds.visible = halo.visible = wipers.visible = out; M.uCab.value = out ? 0 : 1; },
     seats: inside.seats, standing: inside.standing,

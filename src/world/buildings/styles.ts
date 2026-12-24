@@ -1,5 +1,5 @@
 // What a wall can look like. Pure data: read by the worker (style numbers) and by the material (style table).
-// One cell = one window bay wide, one storey high. `o_` layers are the wall itself, `p_` what sits in its opening, `r_` rooms seen through glass, `f_` roofs and floors.
+// One cell = one window bay wide, one storey high. `o_` layers are the wall itself, `p_` what sits in its opening, `r_` rooms seen through glass (`x_` = the other half of a shop, `m_` = things in its middle), `f_` roofs and floors.
 
 export const LAYERS = [
   'noise', 'glyphs',
@@ -7,7 +7,7 @@ export const LAYERS = [
   'o_mall', 'o_mallShop', 'o_civUp', 'o_civGr', 'o_indus', 'o_indusGr', 'o_church', 'o_mosque', 'o_temple', 'o_house', 'o_lobby', 'o_base',
   'p_shut0', 'p_shut1', 'p_shut2', 'p_shut3', 'p_deco0', 'p_deco1', 'p_slide0', 'p_slide1', 'p_slide2', 'p_corr0', 'p_corr1', 'p_corr2', 'p_corr3', 'p_balc0', 'p_balc1', 'p_off0', 'p_off1', 'p_off2', 'p_curt0', 'p_curt1',
   'p_civ', 'p_shopGl0', 'p_shopGl1', 'p_shopGl2', 'p_shopOpen', 'p_shopOpen1', 'p_shopRoll', 'p_shopFold', 'p_shopKopi', 'p_load', 'p_lobby', 'p_stained', 'p_louvre',
-  'r_shop0', 'r_shop1', 'r_shop2', 'r_shop3', 'r_shop4', 'r_off0', 'r_off1', 'r_lobby', 'r_home',
+  'r_shop0', 'r_shop1', 'r_shop2', 'r_shop3', 'r_shop4', 'r_off0', 'r_off1', 'r_lobby', 'r_home', 'x_shop0', 'x_shop1', 'x_shop2', 'x_shop3', 'x_shop4', 'm_0', 'm_1', 'm_2', 'm_3',
   'f_clay', 'f_flat', 'f_metal', 'f_green', 'f_tiles',
   'a_0', 'a_1', 'a_2', 'a_3',
 ] as const;
