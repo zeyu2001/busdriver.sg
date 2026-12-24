@@ -4,7 +4,7 @@ import type { BuildingDef, Tier } from '../../core/types';
 import { type Region, SIGNS, awning, fascia, letter, plainBack, prop, type Prop, square, tall } from './atlas';
 import { Buf, type P2, hash, pick, sphere } from './geom';
 import type { GeoArrays } from './index';
-import { ARCADE, type Plan, type Unit, corridor, deckPlan, groundStyle, plan, plant, signFor, signOf, units } from './shell';
+import { ARCADE, type Plan, type Unit, corridor, deckPlan, groundStyle, plan, plant, shopRow, signOf, units } from './shell';
 import { type Edge, type Site, survey } from './site';
 import { PAINT, STYLES } from './styles';
 
@@ -169,9 +169,9 @@ function blockDetail(k: Kit3, s: Site, ox: number, oz: number, q: number, roads?
     if (g === 'mallShop') { // a row of shops: ledge, one sign to every bay or two
       const gn = Math.max(1, Math.floor((L - 2 * K.margin) / 3.6 + 0.35)), gb = (L - 2 * K.margin) / gn, hy = P.gh * 0.8, H = Math.min(0.95, P.gh * 0.2);
       const deep = s.cls === 'mall' || s.cls === 'office' ? 2.2 : 1.3; k.ink(s.cls === 'mall' ? 0x9aa0a2 : K.c1, 0, 0.3).box(0, L, y1 - 0.02, y1 + 0.14, 0, deep, 'FTBLR'); if (q > 0) for (let i = 0; i < gn; i++) k.ink(0xfff2d8, 1).box(K.margin + (i + 0.5) * gb - 0.12, K.margin + (i + 0.5) * gb + 0.12, y1 - 0.05, y1 - 0.02, deep * 0.5 - 0.12, deep * 0.5 + 0.12, 'B');
-      for (let i = 0; i < gn;) { const two = h(i) < 0.35 && i + 1 < gn ? 2 : 1, w = Math.min(gb * two - 0.3, H * 4.2), x = K.margin + (i + two / 2) * gb, kind = pick(['shopGlass', 'shopGlass', 'shopOpen', 'shopKopi'], h(i, 1)); const id = signFor(kind, e.ax + ox, e.az + oz, i * 5 + ei * 3 + Math.floor(s.r(14) * 40), h(i, 3)); board(k, x - w / 2, x + w / 2, hy + 0.04, hy + 0.04 + w / 4.2, 0.02, id, 0.12);
+      for (const { at: i, n: two, id } of shopRow(s, e, gn, ox, oz)) { const w = Math.min(gb * two - 0.3, H * 4.2), x = K.margin + (i + two / 2) * gb; board(k, x - w / 2, x + w / 2, hy + 0.04, hy + 0.04 + w / 4.2, 0.02, id, 0.12);
         if (q > 0 && s.cls !== 'office') { const z = h(i, 4), u = K.margin + i * gb + 0.6; if (z < 0.16) k.pot(u, 0.5, 0, 1, 'palm', 0x3d4a5c); else if (z < 0.3) k.ink(0xffffff).quad([u, 0.02, 1], [u + 0.6, 0.02, 1], [u + 0.6, 1, 0.75], [u, 1, 0.75], prop('board')); else if (z < 0.42) for (let j = 0; j < 3; j++) crate(k, u + j * 0.66, 0.05, 0.3 * (j % 2), 0.62, pick<Prop>(['fruitA', 'veg', 'cartons', 'fruitB'], h(i, 5 + j)), 0x2f7fb8); else if (z < 0.5) { table(k, u + 0.6, 0.9, 0, q > 1); for (const o of [-0.62, 0.62]) stool(k, u + 0.6 + o, 0.9, 0, RED, q > 1); } }
-        i += two; }
+      }
     } else if (g === 'base' && q > 0) { k.ink(0x8a8478).box(0.4, L - 0.4, 0, 0.55, 0, 0.7, 'FLRT'); k.ink(0xffffff, 0, 0, 0.2); for (let u = 0.7; u < L - 1; u += 1.05) k.quad([u - 0.35, 0.5, 0.36], [u + 0.85, 0.5, 0.36], [u + 0.85, 1.35 + h(Math.round(u)) * 0.3, 0.36], [u - 0.35, 1.35 + h(Math.round(u)) * 0.3, 0.36], prop(h(Math.round(u), 3) < 0.25 ? 'plantC' : 'plantA')); }
     // washing, condensers and plants up the wall
     if (s.cls === 'hdb' && n && q > 0) {

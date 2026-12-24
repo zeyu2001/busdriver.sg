@@ -125,7 +125,7 @@ async function boot() {
 
   // ---- loop
   /** The one thing the use key does here: the tow back to the road goes first. */
-  let useT = 0, doorT = 0;
+  let useT = 0, doorT = 0, hornT = 0;
   const near = () => (g.coach as unknown as { prompt?: Game['foot']['near'] }).prompt ?? g.foot.near;
   const st: HudState = { mode: 'title', cameraMode: 'chase', speed: 0, limit: 50, heading: 0, x: 0, z: 0, hour: 8, rain: 0, money: 0, score: 0, complaint: 0, comfort: 1, pax: 0, cap: 84, doorsOpen: false, indicator: 0, bell: false, road: '', district: '', route: null, prompt: null, reveal: { minimap: true, route: true, comfort: true, complaint: false, money: true, radio: true, collect: true }, radio: { on: false, station: '', track: '' }, arrow: null };
   const loc = { x: 0, z: 0 }, dir = new THREE.Vector3(), focus = new THREE.Vector3(), half = new THREE.Vector3(1.2, 1.5, 6), mid = new THREE.Matrix4(); let hudT = 0, areaT = 0, blipT = 0;
@@ -145,7 +145,7 @@ async function boot() {
     if (driving || g.mode === 'walk') {
       if (input.pressed('pause')) { pause(); return; } if (input.pressed('map')) hud.map(!hud.mapOpen); if (input.pressed('camera') && driving) { g.view = g.view === 'chase' ? 'cockpit' : 'chase'; input.setMode('drive', g.view); }
       if (driving && !bus.hold) { const slow = Math.abs(bus.speed) < 0.38; if (input.pressed('door')) { if (slow) bus.doorsWant = !bus.doorsWant; else if (Math.abs(bus.speed) < 5) doorT = 2.5; } if ((doorT -= dt) > 0 && slow) { doorT = 0; bus.doorsWant = true; } /* pressed a moment too early: they open once she stands */ if (input.pressed('indL')) { bus.indicator = bus.indicator === -1 ? 0 : -1; events.emit('bus:indicator', { side: bus.indicator }); } if (input.pressed('indR')) { bus.indicator = bus.indicator === 1 ? 0 : 1; events.emit('bus:indicator', { side: bus.indicator }); } if (input.pressed('lights')) bus.head = !bus.head; }
-      const horn = driving && input.held('horn'); if (horn !== bus.horn) { bus.horn = horn; events.emit('bus:horn', { on: horn }); } if (input.pressed('radio') && g.audio) { const R = g.audio.radio; if (!R.on) R.toggle(); else R.next(); }
+      if (input.pressed('horn')) hornT = 0.16; /* the quickest tap still toots */ const horn = driving && (input.held('horn') || (hornT -= dt) > 0); if (horn !== bus.horn) { bus.horn = horn; events.emit('bus:horn', { on: horn }); } if (input.pressed('radio') && g.audio) { const R = g.audio.radio; if (!R.on) R.toggle(); else R.next(); }
       useT -= dt; const n = input.pressed('use') && useT <= 0 ? near() : null; if (n) { if (n !== g.foot.near) useT = 0.7; n.act(); input.spent('use'); } // what takes the place of 'Back to the road' needs a tap of its own
     }
     if (g.mode === 'title') intro.update(dt); if (!intro.rails) bus.update(dt); const f = intro.focus; if (f) { g.px = f.x; g.pz = f.z; } else if (g.view === 'walk') { g.px = g.me.x; g.pz = g.me.z; } else { g.px = bus.x; g.pz = bus.z; }

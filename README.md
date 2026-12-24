@@ -50,6 +50,7 @@ node tools/routes.mjs 106 147 36 67 133 16 100 170      # drives whole routes: b
 node tools/pacing.mjs 106                               # drives in real time and lists every stretch where nothing happens, and lines heard twice
 node tools/reach.mjs                                    # no browser: is every bus stop joined to the rest of the city for somebody on foot (about 2 minutes)
 node tools/films.mjs OUTDIR 106,133 [--phone] [--ui]    # pictures of the title films, three moments of every shot
+`node tools/play.mjs URL OUTDIR desk|land|port` plays like a person, with keys or real touches only, through every screen, and checks each step. Also works on the live site.
 node tools/tour.mjs out.png "q=high&hour=9.5" 133:3300 147:2100   # pictures along the routes
 node tools/ev.mjs '/?free&mute&q=mid' out.png "game.sky.setHour(20)"   # run something in the page, take a picture
 ```

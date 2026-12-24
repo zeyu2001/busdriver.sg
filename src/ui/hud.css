@@ -5,7 +5,7 @@
 .ns-hud::before { top: 0; height: 24%; background: linear-gradient(rgb(10 16 20 / .42), rgb(10 16 20 / .16) 55%, transparent); }
 .ns-hud::after { bottom: 0; height: 30%; background: radial-gradient(60% 130% at 0 100%, rgb(10 16 20 / .5), transparent 70%), radial-gradient(48% 120% at 100% 100%, rgb(10 16 20 / .5), transparent 70%); }
 .ns-hud section, .ns-hud .prompt, .ns-hud .hint, .ns-hud .arrow, .ns-hud .pops, .ns-hud .subs, .ns-hud .bubbles, .ns-hud .fx { position: absolute; z-index: 1; }
-.ns-hud .rv { opacity: 0; transition: translate .5s cubic-bezier(.2, .9, .25, 1), opacity .35s; } .ns-hud .rv[data-in] { opacity: 1; translate: 0 0 !important; }
+.ns-hud .rv:not([data-in]) { pointer-events: none; } .ns-hud .rv { opacity: 0; transition: translate .5s cubic-bezier(.2, .9, .25, 1), opacity .35s; } .ns-hud .rv[data-in] { opacity: 1; translate: 0 0 !important; }
 
 /* ---------- route strip */
 .ns-hud .top { top: var(--gt); left: 50%; width: min(33rem, 44vw); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: .55rem; }

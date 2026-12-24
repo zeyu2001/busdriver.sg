@@ -89,6 +89,16 @@ export function signFor(shop: string, x: number, z: number, step: number, r2: nu
 export const signOf = ({ shop, a, t, n, seed }: Unit, ox: number, oz: number): number => signFor(shop, a[0] + ox, a[1] + oz, Math.floor(((a[0] + ox) * t[0] + (a[1] + oz) * t[1]) / 3.4 + (n[0] + n[1] > 0 ? 5000 : 5005)), hash(seed * 1e6, 2, 31));
 /** Interior for each sign, counted from r_shop0: 0 goods on shelves, 1 clothes, 2 food counters, 3 mirrors and bottles, 4 small boxes, 5 desks, 7 lobby, 8 a living room. */
 const INSIDE = [2, 0, 4, 0, 2, 5, 5, 5, 4, 4, 2, 2, 1, 4, 3, 4, 3, 2, 2, 1, 3, 0, 2, 0, 4, 4, 1, 0, 8, 2, 7, 5, 3, 4, 0, 2, 2, 2, 4, 4, 5, 5, 5, 0, 2, 4, 2, 1];
+/** The signs over a row of shops in a block, and so what stands in the windows below: two bays share one room, so their signs sell the same kind of thing. */
+export function shopRow(s: Site, e: Edge, gn: number, ox: number, oz: number): { at: number; n: number; id: number }[] {
+  const ei = s.edges.indexOf(e), h = (i: number, j = 0) => hash(s.d.seed, ei * 131 + i, j + 400), out: { at: number; n: number; id: number }[] = [];
+  for (let i = 0; i < gn; i += 2) {
+    const kind = pick(['shopGlass', 'shopGlass', 'shopOpen', 'shopKopi'], h(i, 1)), sign = (k: number) => signFor(kind, e.ax + ox, e.az + oz, i * 5 + ei * 3 + Math.floor(s.r(14) * 40) + k, h(i, 3)), id = sign(0);
+    let two = -1; if (i + 1 < gn && h(i) > 0.3) for (let k = 3; k < 20 && two < 0; k++) { const c = sign(k); if (c !== id && INSIDE[c] === INSIDE[id]) two = c; }
+    if (i + 1 < gn && two < 0) out.push({ at: i, n: 2, id }); else { out.push({ at: i, n: 1, id }); if (two >= 0) out.push({ at: i + 1, n: 1, id: two }); }
+  }
+  return out;
+}
 function shophouse(w: Writer, U: Unit, ox: number, oz: number): void {
   const { a, b, c, d, paint, seed, floors, gh, sh, eave } = U, [nx, nz] = U.n, [tx, tz] = U.t, A = ARCADE, m = (U.w - U.bays * U.bw) / 2, deep = Math.min(A.deep, U.depth * 0.3), head = Math.min(A.head, gh - 0.35);
   const at = (k: number, along: number): P2 => { const p = mix(a, d, k), q = mix(b, c, k); return mix(p, q, along); }, kf = deep / U.depth, trim = 0xf3eee2, clay = pick(PAINT.roofClay, hash(U.seed * 1e6, 1));
@@ -187,7 +197,7 @@ export function groundStyle(s: Site, e: Edge, K: Kit): StyleName {
   if (s.cls === 'hdb') return street && s.r(13) < 0.5 ? 'mallShop' : 'house';
   return !street && (g === 'mallShop' || g === 'lobby') ? (s.cls === 'generic' ? 'house' : s.cls === 'mall' ? 'mall' : K.up.startsWith('curt') ? 'lobby' : 'base') : g;
 }
-function block(w: Writer, s: Site): void {
+function block(w: Writer, s: Site, ox: number, oz: number): void {
   const { K, seed, base, deck, hip, rise, top, gh, n, sh, y1, y2 } = plan(s), hdb = s.cls === 'hdb', slab = s.box.hl > s.box.hs * 2.3 && s.box.hl > 16;
   const vx = -s.box.uz, vz = s.box.ux, longest = Math.max(...s.edges.map((e) => e.len)); const blk = hdb ? s.d.blk.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 4) : ''; let blkLeft = blk ? 2 : 0;
   const digits = (e: Edge, x0: number, y: number, gw: number, out: number) => [...blk].forEach((ch, i) => {
@@ -220,7 +230,10 @@ function block(w: Writer, s: Site): void {
     }
     if (!deck && !hidden) {
       const gs = s.y0 ? (up === 'mall' ? 'mall' : up) : groundStyle(s, e, K);
-      const gw = gs === 'mallShop' ? 3.6 : gs === 'lobby' || gs === 'base' ? 3 : K.bw, hn = Math.max(1, Math.round((e.len - 2 * K.margin) / gw)), [gn, gb] = s.hut ? [hn, (e.len - 2 * K.margin) / hn] : bays(e.len, gw, K.margin); if (gn) w.look(gs, K.c1, K.c2, seed, gn, 1, gb, gh, 0, 0).wall(e.ax, e.az, e.bx, e.bz, lo, y1, -K.margin / gb, gn + K.margin / gb, (lo - s.y0) / gh, 1);
+      const gw = gs === 'mallShop' ? 3.6 : gs === 'lobby' || gs === 'base' ? 3 : K.bw, hn = Math.max(1, Math.round((e.len - 2 * K.margin) / gw)), [gn, gb] = s.hut ? [hn, (e.len - 2 * K.margin) / hn] : bays(e.len, gw, K.margin); if (gn && gs === 'mallShop') for (const { at, id } of shopRow(s, e, gn, ox, oz)) { // one piece of wall to a room, with the goods that its sign promises
+        if (at % 2) continue; const u0 = at ? at : -K.margin / gb, u1 = at + 2 < gn ? at + 2 : gn + K.margin / gb, x0 = K.margin + u0 * gb, x1 = K.margin + u1 * gb;
+        w.look(gs, K.c1, K.c2, seed, gn, 1, gb, gh, 0, 8 + INSIDE[id]).wall(e.ax + e.tx * x0, e.az + e.tz * x0, e.ax + e.tx * x1, e.az + e.tz * x1, lo, y1, u0, u1, (lo - s.y0) / gh, 1);
+      } else if (gn) w.look(gs, K.c1, K.c2, seed, gn, 1, gb, gh, 0, 0).wall(e.ax, e.az, e.bx, e.bz, lo, y1, -K.margin / gb, gn + K.margin / gb, (lo - s.y0) / gh, 1);
       else w.look('plain', K.c1, K.c2, seed, 1, 1, 3, 3).wall(e.ax, e.az, e.bx, e.bz, lo, y1, 0, e.len / 3, 0, 1);
     }
     if (n) { const y = Math.max(y1, lo); if (y < y2 - 0.2) w.look(up, K.c1, K.c2, seed, N1, n, b1, sh, 1, pat, crown).wall(e.ax, e.az, e.bx, e.bz, y, top, -m1, N1 + m1, (y - y1) / sh, (top - y1) / sh); }
@@ -307,7 +320,7 @@ export function buildShells(defs: BuildingDef[], ox: number, oz: number, roads?:
     if (s.cls === 'roof') { canopy(w, s); continue; }
     const U = s.cls === 'shophouse' && !s.y0 ? units(s) : [];
     if (U.length) { U.forEach((u) => shophouse(w, u, ox, oz)); continue; }
-    block(w, s);
+    block(w, s, ox, oz);
     for (const q of screens(s)) { const { e } = q, o = 0.3, x0 = q.x - q.w / 2, x1 = q.x + q.w / 2, p = (x: number, d: number): P2 => [e.ax + e.tx * x + e.nx * d, e.az + e.tz * x + e.nz * d], r = [p(x0, o), p(x1, o), p(x1, 0), p(x0, 0)]; w.look('trim', 0x2a2d30).prism(r, q.y, q.y + q.h); w.look('screen', 0xffffff, 0xffffff, q.k / 4 + 0.05); const f = [p(x0 + 0.15, o + 0.04), p(x1 - 0.15, o + 0.04)]; w.wall(f[0][0], f[0][1], f[1][0], f[1][1], q.y + 0.15, q.y + q.h - 0.15); }
   }
   return w.out();
