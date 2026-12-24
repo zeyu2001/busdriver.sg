@@ -24,6 +24,8 @@ npm run preview    # http://localhost:5181, serves dist/
 
 The title screen tours the city: every service has its own short film (`src/game/films.ts`), and picking a number plays that one. All eight services can be driven from the start: pick a number on the title screen, or **Change route** in the pause menu. Stars are kept per service.
 
+**Free roam** has no timetable, but Auntie Mei calls with paid jobs: charters, a lost ah ma, a race against Uncle Seng, city tours, hot soup to deliver. Drive there to take one, drive away to drop it (`src/game/jobs/`).
+
 Leave in the middle of a shift, or lose the page on a phone, and the title screen offers **Continue shift** from the last stop.
 
 The full list is in Settings. The game teaches itself: Auntie Mei at control tells you one thing at a time.

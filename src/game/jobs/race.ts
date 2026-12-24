@@ -8,7 +8,7 @@ const LEAD = 24; // metres he stands ahead of the box
 export const race: Draw = (d: Desk) => {
   const g = d.g, R = d.roads, t = trip(d, [240, 620], [780, 1250], (s) => 0.3 + R.wide(R.at(s.stop))); if (!t) return null; const line = R.line(R.at(t.b.stop)); if (!line || line.length < 600) return null;
   const { a, b } = t, to = nameOf(b), S = a.stop, L = line.length, T = line, ways = R.ways(line), follow = new Set(ways), o = { x: 0, y: 0, z: 0, heading: 0 }, marks = [L / 3, (L * 2) / 3].map((s) => { T.at(s, o); return { s, x: o.x, y: g.world.groundY(o.x, o.z, o.y + 0.3), z: o.z }; });
-  let him: Auto | null = null, stage: 'meet' | 'ready' | 'run' = 'meet', count = 0, me = 0, his = LEAD, at = 0, tick = 0, said = 0, passed = false, spoke = false; const blip = { x: 0, z: 0, kind: 'bus', label: 'Uncle Seng' };
+  let him: Auto | null = null, stage: 'meet' | 'ready' | 'run' = 'meet', count = 0, me = 0, his = LEAD, at = 0, tick = 0, said = 0, queue = 0, sx = 0, sz = 0, passed = false, spoke = false; const blip = { x: 0, z: 0, kind: 'bus', label: 'Uncle Seng' };
   /** Put him on the road at his place on the line; not on top of somebody, and not where the player sees him fall from the sky. */
   const appear = () => { T.at(his, o); if (Math.hypot(o.x - g.px, o.z - g.pz) < (stage === 'meet' ? 60 : 110)) return; const c = d.cast.car('bus_double', o.x, o.z, o.heading) as Auto | null; if (!c) return; if (c.doing === 'parked') { g.traffic.clear(c.x, c.z, 0.5); d.cast.cars.pop(); return; } him = c; c.way = follow; c.bus = false; };
   /** Is he in a lane from which the line cannot be followed? Then he signals and moves over, like everybody. */
@@ -23,8 +23,8 @@ export const race: Draw = (d: Desk) => {
       const b2 = g.bus, away = d.far(S); if (him && !g.traffic.cars.includes(him as Car)) him = null; if (!him && (tick -= dt) <= 0) { tick = 1; if (stage === 'run' ? his < L - 60 : away < 230) appear(); }
       if (stage !== 'run') {
         if (him) hold(him); if (d.phase !== 'on') return;
-        if (stage === 'meet') { d.hint(away < 70 ? 'Stop in the yellow box' : ''); if (away < 13 && Math.abs(b2.speed) < 2.5 && him) { stage = 'ready'; count = 3.4; d.goal('Ready…', { x: marks[0].x, z: marks[0].z }, `First at ${to}`); d.tell('uncle', 'Ah, you came. Your bus washed already? Looks heavy.', him); } return; }
-        count -= dt; if (count <= 0) go(false); else if (away > 19) go(true); return;
+        if (stage === 'meet') { d.hint(away < 70 ? 'Stop in the yellow box' : ''); queue = away < 45 && Math.abs(b2.speed) < 0.5 ? queue + dt : 0; if ((away < 13 || queue > 4 /* cars wait behind him, in the box */) && Math.abs(b2.speed) < 2.5 && him) { stage = 'ready'; count = 3.4; sx = b2.x; sz = b2.z; d.goal('Ready…', { x: marks[0].x, z: marks[0].z }, `First at ${to}`); d.tell('uncle', 'Ah, you came. Your bus washed already? Looks heavy.', him); } return; }
+        count -= dt; if (count <= 0) go(false); else if (Math.hypot(b2.x - sx, b2.z - sz) > 9) go(true); return;
       }
       // how far each of them is: he may be out of sight for a while, then he drives on in our heads
       const p = T.project(b2.x, b2.z, me); if (Math.abs(p.off) < 30) me = p.along; else if (tick <= 0) { const q = T.project(b2.x, b2.z); if (Math.abs(q.off) < 25) me = q.along; }

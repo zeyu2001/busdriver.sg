@@ -9,19 +9,22 @@ import { createRoads, type Roads } from './jobs/roads';
 import { tour } from './jobs/tour';
 
 const DRAW: Record<Kind, Draw> = { charter, lost, race, tour, express };
+const SIGN: Record<Kind, string> = { charter: 'Charter', lost: 'Finding ah ma', race: 'Racing lah', tour: 'City tour', express: 'Makan express' }; // on the front of the bus while the job runs
 const FIRST = 13, NEXT = [25, 38], BREATHER = [32, 46]; // seconds until the first call, after an offer nobody wanted, and after a job
 const YES = ['Good, good. I tell them you are coming.', 'Steady. I write your name down. In pen.', 'Okay, the job is yours. Drive like I am watching.'], AWAY = ['Wrong way, captain. Never mind, I give it to somebody else.', 'You go where? Okay, okay. Next time.'];
 
 /** For the testers: the job that runs, and a way to ask for one. */
 export interface JobsPlus extends Jobs { readonly desk: Desk | null; readonly roads: Roads; /** Seconds to the next call. */ readonly wait: number; /** Call with this kind now. False: no good place for it here. */ force(k: Kind): boolean; /** Drop everything. */ stop(): void; readonly kinds: Kind[]; /** What went wrong while a job was running. */ readonly errors: string[] }
 
+const OFF = 'Off service';
 export function createJobs(g: Game): JobsPlus {
-  const roads = createRoads(g), old: { desk: Desk; t: number }[] = [], errors: string[] = []; let desk: Desk | null = null, job: Job | null = null, wait = FIRST, still = 0, gain = 0, idle = 0, aims: { x: number; z: number; near: number; best: number }[] = [], was: Kind | '' = '', goal: Desk['at'] = null, heard = -9, px = 0, pz = 0, on = false;
+  const roads = createRoads(g), old: { desk: Desk; t: number }[] = [], errors: string[] = []; let desk: Desk | null = null, job: Job | null = null, wait = FIRST, still = 0, gain = 0, idle = 0, aims: { x: number; z: number; near: number; best: number }[] = [], was: Kind | '' = '', goal: Desk['at'] = null, heard = -9, shown = OFF, px = 0, pz = 0, on = false;
   const between = (l: number[]) => l[0] + g.random() * (l[1] - l[0]);
+  const sign = (t: string) => { if (t !== shown && !g.shift.route) g.bus.model.setBlind('', t); shown = t; };
   /** A fresh start: nothing of ours is left anywhere. */
-  function wipe() { desk?.clear(); desk = job = null; for (const o of old) o.desk.clear(); old.length = 0; }
+  function wipe() { sign(OFF); desk?.clear(); desk = job = null; for (const o of old) o.desk.clear(); old.length = 0; }
   /** The job is over: its people may finish their walk while the next one is a while away. */
-  function close(next: number[]) { if (desk) { desk.phase = 'over'; desk.hush(); desk.mark(null); desk.blips.length = 0; desk.drop(); old.push({ desk, t: 0 }); } desk = job = null; wait = between(next); }
+  function close(next: number[]) { sign(OFF); if (desk) { desk.phase = 'over'; desk.hush(); desk.mark(null); desk.blips.length = 0; desk.drop(); old.push({ desk, t: 0 }); } desk = job = null; wait = between(next); }
 
   function call(k: Kind): boolean {
     const d = new Desk(g, roads, k), j = DRAW[k](d); if (!j) { d.clear(); return false; }
@@ -32,7 +35,7 @@ export function createJobs(g: Game): JobsPlus {
   /** Taken by getting closer, dropped by getting away from it. */
   function choice(d: Desk, dt: number) {
     if (!d.at || !d.early) return; targets(d); let lost = 1e9, r = 1e9, share = 0; gain = 0; for (const a of aims) { const m = Math.hypot(a.x - g.bus.x, a.z - g.bus.z); a.best = Math.min(a.best, m); r = Math.min(r, m); lost = Math.min(lost, m - a.best); gain = Math.max(gain, a.near - m); share = Math.max(share, 1 - m / a.near); }
-    if (d.phase === 'offer') { idle += dt * (Math.abs(g.bus.speed) < 0.5 ? 0.4 : 1); if (gain > 80 || share > 0.25 || r < 60) { d.phase = 'on'; d.mei(pick(g, YES)); d.hint(''); } else if (idle > 70 || lost > 220) { d.mei(job!.no); close(NEXT); } }
+    if (d.phase === 'offer') { idle += dt * (Math.abs(g.bus.speed) < 0.5 ? 0.4 : 1); if (gain > 80 || share > 0.25 || r < 60) { d.phase = 'on'; sign(SIGN[d.kind]); d.mei(pick(g, YES)); d.hint(''); } else if (idle > 70 || lost > 220) { d.mei(job!.no); close(NEXT); } }
     else if (d.phase === 'on' && (lost > 320 || d.t > (d.kind === 'lost' ? 600 : 330) /* the ah ma has her own clock */)) { d.mei(pick(g, AWAY)); close(NEXT); }
   }
 

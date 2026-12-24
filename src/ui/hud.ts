@@ -189,7 +189,7 @@ export function createHud(root: HTMLElement, world: World, events: EventBus, inp
     const p = s.prompt; promptIn(!!p); if (p) { const k = p.key + input.device; if (k !== pKey) { pKey = k; prompt.firstElementChild!.innerHTML = glyphs(p.key, KEY_ACTION[p.key.toUpperCase()], input.device === 'touch' ? 'keys' : input.device); } pT(p.text); }
     input.touchState({ prompt: p, doorsOpen: s.doorsOpen, indicator: s.indicator, doorReady: !!z?.ready });
 
-    const A = s.arrow; arrowIn(!!A); if (A) { const q = Math.round(A.angle * 60) / 60, X = Math.sin(q) * Math.min(wide * 0.33, 520), Y = -Math.cos(q) * tall * 0.2; arrowAt(`${Math.round(X)}px ${Math.round(Y)}px`); arrowRot(`${((q * 180) / Math.PI).toFixed(0)}deg`); aT(A.label); aD(metres(A.dist)); }
+    const A = s.arrow; arrowIn(!!A); if (A) { const q = Math.round(A.angle * 60) / 60, X = Math.sin(q) * Math.min(wide * 0.33, 520), Y = Math.min(-Math.cos(q) * tall * 0.2, input.device === 'touch' ? tall * 0.02 : tall /* the thumbs' buttons are below */); arrowAt(`${Math.round(X)}px ${Math.round(Y)}px`); arrowRot(`${((q * 180) / Math.PI).toFixed(0)}deg`); aT(A.label); aD(metres(A.dist)); }
 
     for (const [id, b] of bub) { b.age += dt; if (b.age > 0.6) { b.el.remove(); bub.delete(id); } else if (b.age > 0.15) delete b.el.dataset.in; }
   }
