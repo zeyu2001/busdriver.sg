@@ -44,6 +44,7 @@ const KEYS: [string, string][] = [['W S', 'Go and brake'], ['A D', 'Steer'], ['F
 const pct = (v: number) => Math.round((v > 1.001 ? v / 100 : v) * 100) + '%';
 const tile = (r: RouteDef) => `<b class="ns-tile" style="--c:${esc(r.colour)}"><span>${esc(r.service)}</span></b>`;
 
+const BY = '<a class="by" href="https://analogue.computer" target="_blank" rel="noopener">Made by Zayne&nbsp;Zhang</a>';
 const CREDITS = `<p>Streets, stops, buildings and trees come from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, © OpenStreetMap contributors, under the Open Database Licence. The city was built from it by our own scripts, with shapes simplified and many details made up.</p>
 <p>Models, sounds and music are made in code by this game. Surface photos are from Poly Haven and ambientCG (CC0). The voices are synthetic, made with Google Gemini.</p>
 <p>Drawn with <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT). Lettering: Overpass and Jersey 15 (SIL Open Font Licence).</p>
@@ -98,7 +99,7 @@ export function createMenus(root: HTMLElement, events: EventBus, input: Input): 
     const go = (r?: RouteDef) => { const half = o.going && (!r || r === o.going.route); return `${r ? tile(r) : ''}<span class="tx"><b>${half ? 'Continue shift' : 'Start shift'}</b>${half ? `<small>Next stop ${esc(stopName(o.going!.stop))}</small>` : r ? `<small>${esc(stopName(r.from))} to ${esc(stopName(r.to))}</small>` : ''}</span><svg class="ahead" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7.5 8.5h-4.7V22H9.2V10.5H4.5z" fill="currentColor"/></svg>`; };
     const line = (r?: RouteDef) => (r ? `<b>${esc(r.name)}</b><span>${esc(r.blurb)}</span>` : '');
     show('title', 'title', `<div class="blind"></div><div class="foot"><p class="line">${line(first)}</p>${data ? `<div class="svcs" role="group" aria-label="Pick a service">${data.routes.map((r) => { const k = data!.save.routes[r.id]?.stars ?? 0; return `<button data-svc="${esc(r.id)}" aria-pressed="${r === first}" aria-label="Service ${esc(r.service)}, ${esc(r.name)}, ${k} of 3 stars">${tile(r)}<i style="--k:${k}"></i></button>`; }).join('')}</div>` : ''}<button class="sign start" data-first>${go(first)}</button>
-<nav>${quiet('free', 'wheel', 'Free roam')}${data ? quiet('routes', 'pin', 'Routes') + quiet('depot', 'door', 'Depot') + quiet('album', 'photo', 'Album') + quiet('settings', 'lights', 'Settings') : ''}</nav></div>`, null);
+<nav>${quiet('free', 'wheel', 'Free roam')}${data ? quiet('routes', 'pin', 'Routes') + quiet('depot', 'door', 'Depot') + quiet('album', 'photo', 'Album') + quiet('settings', 'lights', 'Settings') : ''}</nav>${BY}</div>`, null);
     stopAnim = blind(screen!.querySelector('.blind')!); let sel = first; const start = screen!.querySelector<HTMLElement>('.start')!, text = screen!.querySelector<HTMLElement>('.line')!;
     turn = (r) => { sel = r; start.innerHTML = go(r); text.innerHTML = line(r); screen?.querySelectorAll<HTMLElement>('[data-svc]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.svc === r.id))); };
     on('[data-svc]', (b) => { const r = data!.routes.find((x) => x.id === b.dataset.svc); if (r) { turn!(r); o.onPick?.(r.id); } });
