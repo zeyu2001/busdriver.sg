@@ -14,6 +14,7 @@ export interface Auto extends Car, Thing {
   h: CarHandle; id: number; kind: CarKind; who: 'car'; doing: Doing;
   // shape: front axle and rear axle from the middle, nose from the front axle
   zf: number; zr: number; nose: number; heavy: boolean; bike: boolean; bus: boolean;
+  /** Must follow these ways (edge * 2 + direction) wherever they lead on: a racing driver of a job. */ way?: Set<number>;
   // temper
   pace: number; gapT: number; acc: number; brk: number; gapS: number; silent: boolean; kind70: boolean; home: number;
   // where it is on the lanes

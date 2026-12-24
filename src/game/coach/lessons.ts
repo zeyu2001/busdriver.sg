@@ -80,7 +80,7 @@ export function createLessons(g: Game, f: Facts, news: News, tow: () => boolean)
     { id: 'free', when: () => f.drive && off() && f.moved > 60, say: ['boss_walk'], card: () => ({ text: 'No timetable now. Drive anywhere you like.' }) },
     { id: 'result', when: () => news.result < 60 && f.drive && !off() && f.moved < 200, card: () => ({ text: 'New route, same idea. Want a break after? Free roam is on the first page.' }) },
     { id: 'pay', when: () => !f.tut && news.pay < 900 && g.save.money >= 5 && (off() || f.passed >= 1) && f.still < 20, card: () => ({ text: 'You got money already. The Depot, on the first page, sells paint, horns and other nonsense.' }) },
-    { id: 'hawker', when: () => off() && !!sight(/hawker|kopitiam/, f.walk ? 70 : 130) && f.safe > 3, say: ['boss_kopi'], card: () => ({ text: `${sight(/hawker|kopitiam/, 140)?.name ?? 'Food'} is just here. Park, get down, eat something.` }) },
+    { id: 'hawker', when: () => off() && !g.jobs?.busy && !!sight(/hawker|kopitiam/, f.walk ? 70 : 130) && f.safe > 3, say: ['boss_kopi'], card: () => ({ text: `${sight(/hawker|kopitiam/, 140)?.name ?? 'Food'} is just here. Park, get down, eat something.` }) },
     { id: 'photo', when: () => !!sight(/landmark/, 170) && (f.walk || off() && f.v < 3 || !off() && f.passed >= 1 && f.open > 2 && f.open < 12 && !g.pax.done), card: () => ({ text: `That one is ${sight(/landmark/, 180)?.name ?? 'famous'}. Take a photo, send your mother.`, keys: 'P', touch: f.walk ? 'photo' : 'more photo' }) },
   ];
 }

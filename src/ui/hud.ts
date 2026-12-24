@@ -138,7 +138,7 @@ export function createHud(root: HTMLElement, world: World, events: EventBus, inp
   });
   events.on('hint', (e) => { if (cur?.id === e.id) { cur = { ...e, age: 0 }; drawHint(); return; } const i = queue.findIndex((q) => q.id === e.id); if (i >= 0) queue[i] = { ...e, age: 0 }; else queue.push({ ...e, age: 0 }); });
   events.on('hint:clear', (e) => { queue = queue.filter((q) => q.id !== e.id); if (cur?.id === e.id) endHint(); });
-  events.on('objective', (e) => { objIn(!!e.text); el1.toggleAttribute('data-stop', /^Drive to /.test(e.text ?? '')); if (e.text) { objT(e.text); objS('sub' in e && e.sub ? e.sub : ''); replay(el1, 'pulse'); } objBlip = e.text && 'x' in e && e.x !== undefined && e.z !== undefined ? { x: e.x, z: e.z, kind: 'objective', label: e.text } : null; merge(); });
+  events.on('objective', (e) => { objIn(!!e.text); el1.toggleAttribute('data-stop', /^Drive to /.test(e.text ?? '')); if (e.text) { objT(e.text); objS('sub' in e && e.sub ? e.sub : ''); if (!('quiet' in e && e.quiet)) replay(el1, 'pulse'); } objBlip = e.text && 'x' in e && e.x !== undefined && e.z !== undefined ? { x: e.x, z: e.z, kind: 'objective', label: e.text } : null; merge(); });
   events.on('complaint', (e) => { if (!e.why) return; why.textContent = (e.delta < 0 ? 'Calmer: ' : '') + e.why; why.dataset.in = '1'; whyT = 3; });
   events.on('collect', (e) => toast(e.name, `${e.have} of ${e.of} found`, 'collect'));
   events.on('money', (e) => { if (Math.abs(e.delta) >= 0.01) tag(deltas, `<b>${e.delta > 0 ? '+' : ''}${money(e.delta)}</b> ${esc(e.why)}`, e.delta > 0 ? 'good' : 'bad'); });

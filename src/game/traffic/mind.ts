@@ -32,6 +32,7 @@ export function createMind(S: Sim): Mind {
   const choose = (c: Auto, s: Seg): Seg | null => {
     const o = net.outs(s); if (!o.length) return null; if (o.length === 1) return o[0];
     if (c.police && c.h.siren) { let best = o[0], bd = 1e9; for (const k of o) { const t = k.to!, n = t.x.length - 1, d = (S.toBus.get(t.edge.id * 2 + (t.dir === 1 ? 0 : 1)) ?? 5000 + Math.hypot(t.x[n] - S.bus.x, t.z[n] - S.bus.z)) + Math.abs(k.turn) * 6; if (d < bd) { bd = d; best = k; } } return best; }
+    if (c.way) for (const k of o) if (c.way.has(k.to!.edge.id * 2 + (k.to!.dir === 1 ? 0 : 1))) return k;
     let sum = 0; for (const k of o) sum += weigh(c, k); let r = S.rnd() * sum; for (const k of o) if ((r -= weigh(c, k)) <= 0) return k; return o[0];
   };
   const extend = (c: Auto, need: number) => { let d = -c.s; for (let i = c.at; i < c.plan.length; i++) d += c.plan[i].len; while (d < need && c.plan.length < 40) { const last = c.plan[c.plan.length - 1], k = choose(c, last); if (!k) return; c.plan.push(k, k.to!); k.users.push(c); d += k.len + k.to!.len; } };
