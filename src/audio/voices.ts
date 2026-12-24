@@ -30,6 +30,8 @@ const PATIENCE = { boss: 25, announcer: 14, dj: 5, bus: 2.5 };
 const COOL: Partial<Record<Situation, number>> = { thank_you: 2.5, board_greet: 5, crash_person_near: 2, crash_car: 3, hard_brake: 5, sharp_turn: 9, smooth_ride: 25, announcements: 0, player_idle: 20, dj_banter: 20, durian_smell: 60, boss_radio: 45, boss_late: 40, boss_speeding: 20, boss_praise: 30, erp: 15, rain_start: 6 };
 /** These people shout over anything. */
 const URGENT = /^(crash|missed_bus|pavement)/;
+/** Shouted the moment it happens, also over the next stop. */
+const NOW = /^(hard_brake|sharp_turn)/;
 
 const SHORT: [RegExp, string][] = [
   [/^(opp|bef|aft|before|after|opposite)\.? /, ''], [/ ?\bexit \w+$/, ''], [/\bstn\b/g, 'station'], [/\bctr\b/g, 'centre'], [/\bbldg\b/g, 'building'], [/\bsq\b/g, 'square'], [/\bpk\b/g, 'park'],
@@ -144,6 +146,7 @@ export function createVoices(events: EventBus, ctx: AudioContext, out: AudioNode
       const key = clips[`${line.id}@${who}`] ? `${line.id}@${who}` : `${line.id}@${line.who[0]}`;
       if (who === 'boss' || who === 'dj') return enqueue(who, 'radio', line.text, key);
       if (who === 'announcer') return enqueue(who, 'announce', line.text, key);
+      if (!pos && NOW.test(line.id) && !on('radio') && !on('bus')) { queue.splice(0, queue.length, ...queue.filter((q) => q.ch !== 'bus')); return start({ ch: 'bus', who, text: line.text, key, until: 0, rank: 0 }); }
       if (!pos) return enqueue(who, 'bus', line.text, key);
       const near = Math.hypot(pos.x - ear.x, pos.z - ear.z) < EAR;
       const quiet = !near || on('world') >= MAX_STREET || (bossTalks() && !URGENT.test(line.id));

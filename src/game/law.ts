@@ -1,7 +1,9 @@
 // The complaint level, 0..5: what goes up when you drive badly, what people do about it, and how it calms down again. Works on a shift and in free roam.
-import type { GameEvents, SpeakerKind } from '../core/types';
+import { Vector3 } from 'three';
+import type { GameEvents, PersonHandle, SpeakerKind } from '../core/types';
 import { clamp } from '../core/shared';
 import { perk } from './foot/perks';
+import { recorded } from './foot/util';
 import type { Game, Law } from './api';
 
 type Kind = GameEvents['offence']['kind'];
@@ -48,11 +50,26 @@ export function createLaw(g: Game): Law {
   }
   function endChase(level: number, text: string) { chase = false; g.traffic.chase(false); const d = level - self.level; if (d < 0) { self.level = level; tell(d, text); } clean = 0; }
 
+  // ---- the officer: gets out behind, walks up to the driver's window, writes, waves you off
+  const STOP = 6.4, at = new Vector3(); let cop: PersonHandle | null = null, copT = 0, copZ = 0;
+  const ASK: Partial<Record<Kind | 'other', RegExp>> = { redlight: /Red light/, pavement: /pavement/ };
+  function pullOver() {
+    const b = g.bus, S = b.spec; held = STOP; b.hold = true; copT = 0; copZ = S.wheelbase / 2 + S.frontOverhang - 1.5 - 7; if (cop) g.crowd.free(cop); cop = g.crowd.spawn('police', 12 + g.save.stats.fines % 40); endChase(1, 'the police let you go');
+    if (!cop) { g.say('police_stop', 'police', { x: b.x - Math.cos(b.heading) * 2, y: b.y + 1.7, z: b.z + Math.sin(b.heading) * 2 }); ticket(); }
+  }
+  function ticket() { g.save.stats.fines++; g.money(-12, SUMMONS); g.audio?.play('summons'); g.hud.toast(SUMMONS, 'Drive nicely now', 'bad'); }
+  function officer(dt: number) {
+    if (!cop) return; const b = g.bus, S = b.spec, was = copT; copT += dt; const said = (t: number) => was < t && copT >= t;
+    if (held > 0) {
+      const to = S.wheelbase / 2 + S.frontOverhang - 1.5, go = copZ < to; copZ = Math.min(to, copZ + 2.7 * dt); b.toWorld(-S.width / 2 - 0.8, 0, copZ, at); cop.x = at.x; cop.z = at.z; cop.y = g.world.groundY(at.x, at.z, b.y); cop.heading = go ? b.heading : b.heading + Math.PI / 2; cop.speed = go ? 2.7 : 0; cop.anim = go ? 'walk' : copT < 4.6 ? 'phone' : 'wave';
+      if (said(1)) { g.glance(cop.x, cop.y + 1.5, cop.z, 2.6); recorded(g, 'police_stop', 'police', cop, ASK[why] ?? /know why/); } if (said(3.7)) { ticket(); recorded(g, 'police_stop', 'police', cop, /bo bian/); }
+    } else { if (said(STOP + 0.1)) recorded(g, 'police_stop', 'police', cop, /drive safely/); cop.speed = 0; cop.anim = copT < STOP + 3 ? 'wave' : 'idle'; if (copT > 40 || Math.hypot(cop.x - g.px, cop.z - g.pz) > 45) { g.crowd.free(cop); cop = null; } }
+  }
+
   function police(dt: number) {
-    if (held > 0) { if ((held -= dt) <= 0) g.bus.hold = false; return; } if (!chase) return; const d = g.traffic.chasing, b = g.bus; if (d < 150) seen = true;
+    officer(dt); if (held > 0) { if ((held -= dt) <= 0) g.bus.hold = false; return; } if (!chase) return; const d = g.traffic.chasing, b = g.bus; if (d < 150) seen = true;
     const slow = Math.abs(b.speed) < 5 / 3.6 && g.mode === 'drive'; caught = d < 12 && slow ? caught + dt : 0; stood = slow ? stood + dt : 0; away = seen && d > 170 && !slow ? away + dt : 0;
-    if (caught > 0.7 || stood > 15) { // pulled over as told: they come, also when their car is stuck in the traffic
-      g.say('police_stop', 'police', { x: b.x - Math.cos(b.heading) * 2, y: b.y + 1.7, z: b.z + Math.sin(b.heading) * 2 }); g.save.stats.fines++; g.money(-12, SUMMONS); g.hud.toast(SUMMONS, 'Drive nicely now', 'bad'); endChase(1, 'the police let you go'); held = 2.6; b.hold = true; }
+    if (caught > 0.7 || stood > 7) pullOver(); // pulled over as told: they come, also when their car is stuck in the traffic
     else if (away > 6) endChase(2.9, 'you lost the police'); else if (clean > QUIT) endChase(2.5, 'the police gave up');
   }
 
@@ -87,7 +104,7 @@ export function createLaw(g: Game): Law {
   const self: Law = {
     level: 0, add,
     fine: (kind) => offend(kind),
-    reset() { self.level = 0; clean = over = wrong = walk = away = caught = stood = 0; tapX = 1e9; armed = null; around = []; lookT = 0; if (held > 0) { held = 0; g.bus.hold = false; } if (chase) { chase = false; g.traffic.chase(false); } for (const k in cool) cool[k as Kind] = -99; },
+    reset() { self.level = 0; clean = over = wrong = walk = away = caught = stood = 0; tapX = 1e9; armed = null; around = []; lookT = 0; if (held > 0) { held = 0; g.bus.hold = false; } if (cop) { g.crowd.free(cop); cop = null; } if (chase) { chase = false; g.traffic.chase(false); } for (const k in cool) cool[k as Kind] = -99; },
     update(dt) {
       if (g.mode !== 'drive' && g.mode !== 'walk') return; const b = g.bus, driving = g.mode === 'drive', v = Math.abs(b.speed);
       if (driving) { lights(dt); if ((laneT += dt) >= 0.25) { lane(laneT); laneT = 0; } } police(dt); if (self.level <= 0) return;
@@ -100,6 +117,7 @@ export function createLaw(g: Game): Law {
     if (g.mode !== 'drive' || e.what === 'kerb') return; if (e.what === 'person') { offend('knockperson'); return; }
     const again = Math.hypot(e.x - tapX, e.z - tapZ) < 7; if (e.what !== 'car') { tapX = e.x; tapZ = e.z; if (again) return; } // working free from a tight corner is one bump, not twenty
     if (e.what !== 'prop' && e.speed > 2) { offend('crash', clamp(Math.round(2 + e.speed), 3, 12), clamp(0.25 + e.speed * 0.07, 0.4, 1)); return; }
+    if (e.what === 'prop' && /^signal/.test(e.prop ?? '') && e.prop !== 'signal_ped') { why = 'crash'; add(0.8, 'Knocked down a traffic light'); g.hud.toast('Traffic light down', 'Now who is going to tell the cars?', 'bad'); return; }
     if (again) return; tapX = e.x; tapZ = e.z; why = 'crash'; add(0.14, e.what === 'prop' ? 'Knocked something over' : 'A small bump');
   });
   E.on('stop:missed', () => { why = 'ran-stop'; add(0.5, 'Missed a stop'); });

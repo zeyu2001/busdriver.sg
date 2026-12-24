@@ -46,7 +46,7 @@ Built the way the maker of BikeNYC describes in [this thread](https://x.com/anmo
 
 Development builds have robots in the page: `robot.start('106')` drives a route through the normal pedals and wheel, `robot.sim(60)` runs a minute of game in a moment.
 ```
-node tools/routes.mjs 106 147 36 67 133 16 100 170      # drives whole routes: bumps, stuck places, how well it stopped
+node tools/routes.mjs 106 147 36 67 133 16 100 170      # drives whole routes: bumps, stuck places, waits over 12 s, how well it stopped
 node tools/pacing.mjs 106                               # drives in real time and lists every stretch where nothing happens, and lines heard twice
 node tools/reach.mjs                                    # no browser: is every bus stop joined to the rest of the city for somebody on foot (about 2 minutes)
 node tools/films.mjs OUTDIR 106,133 [--phone] [--ui]    # pictures of the title films, three moments of every shot

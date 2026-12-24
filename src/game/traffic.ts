@@ -55,7 +55,7 @@ export function createTraffic(g: Game): Traffic {
     update(dt) {
       if (dt <= 0) return; S.time += dt; S.hour = g.env.hour; S.easy = g.coach.tutorial && !g.shift.done[0]; if (first) { first = false; g.camera.updateMatrixWorld(); } watchBus(dt); S.sirens.length = 0; for (const c of cars) if (c.police && c.h.siren) S.sirens.push(c); if (police.on || S.sirens.length) police.update(dt);
       life.update(dt, clamp(T.density, 0, 1.5) * (g.coach.tutorial ? 0.6 : 1));
-      if (g.bus.horn && g.mode === 'drive') { const B = S.bus; for (const c of cars) { const dx = c.x - B.x, dz = c.z - B.z, f = dx * B.sn + dz * B.cs; if (f < 0 || f > B.hl + 20 || Math.abs(dx * B.cs - dz * B.sn) > 4) continue; c.pauseT = 0; if (c.doing === 'dazed' && c.waitT < 60) c.waitT = Math.min(c.waitT, 0.4); if (c.speed < 0.2 && c.why !== 'light') c.still += dt * 3; } } // the horn wakes up whoever stands in front
+      if ((g.bus.horn || (S.busStill > 13 && !S.busServing && Math.floor(S.time) % 3 === 0 /* somebody else loses patience */)) && g.mode === 'drive') { const B = S.bus; for (const c of cars) { const dx = c.x - B.x, dz = c.z - B.z, f = dx * B.sn + dz * B.cs; if (f < 0 || f > B.hl + 20 || Math.abs(dx * B.cs - dz * B.sn) > 4) continue; c.pauseT = 0; if (c.doing === 'dazed' && c.waitT < 60) c.waitT = Math.min(c.waitT, 0.4); if (c.speed < 0.2 && c.why !== 'light') c.still += dt * 3; } } // the horn wakes up whoever stands in front
       let budget = 4 + cars.length / 4; // decisions are spread over the steps
       for (let i = cars.length - 1; i >= 0; i--) {
         const c = cars[i]; if (!c) continue;

@@ -112,7 +112,7 @@ export interface Game extends Ctx {
   /** Look at this for a moment (door boarding, otters, new unlock). Ends by itself. */
   glance(x: number, y: number, z: number, seconds: number): void;
   /** One of the lines for a situation; falls back silently when nobody has one or it was just used. pos = in the street. */
-  say(sit: Situation, who?: SpeakerKind, pos?: { x: number; y: number; z: number }): void;
+  /** false = nobody had anything to say. */ say(sit: Situation, who?: SpeakerKind, pos?: { x: number; y: number; z: number }): boolean;
   money(delta: number, why: string): void;
   points(n: number, why: string, at?: { x: number; y: number; z: number }): void;
   objective: Objective | null;

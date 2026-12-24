@@ -18,6 +18,7 @@ export interface CityWorld extends World {
   /** Extra round obstacles placed at run time (lamp posts, shelters). */
   addPosts(key: string, posts: Float32Array): void;
   clock: number;
+  /** Seconds each junction's lights run ahead of the clock: flow.ts lets them hurry for a bus that has waited long enough. */ shift: Float32Array;
   /** Parks and water of the whole city for the maps: 0 land, 1 green, 2 water. */
   cover: { x0: number; z0: number; step: number; w: number; h: number; data: Uint8Array };
   raised: { x0: number; z0: number; y0: number; x1: number; z1: number; y1: number; hw: number; edge: number }[];
@@ -80,7 +81,7 @@ export function createWorld(c: any): CityWorld {
   const rawSurf = (x: number, z: number): number => { const h = chunkAt(x, z); if (h) { const i = Math.min(h.n - 1, Math.max(0, Math.floor((x - h.ox) / h.res))), j = Math.min(h.n - 1, Math.max(0, Math.floor((z - h.oz) / h.res))); return h.grid[j * h.n + i]; } const e = w.nearestEdge(x, z, 30); return e && e.dist < e.edge.width / 2 ? 1 : 0; };
 
   const w: CityWorld = {
-    bounds: { minX, maxX, minZ, maxZ }, chunkSize: CH, nodes, edges, stops, routes, rings, links, places, spots, juncs, raised, clock: 0, cover: { x0: minX, z0: minZ, step: 10, w: cv.w, h: cv.h, data },
+    bounds: { minX, maxX, minZ, maxZ }, chunkSize: CH, nodes, edges, stops, routes, rings, links, places, spots, juncs, raised, clock: 0, shift: new Float32Array(juncs.length), cover: { x0: minX, z0: minZ, step: 10, w: cv.w, h: cv.h, data },
     tick(dt) { w.clock += dt; },
     groundY(x, z, refY = 0) { const d = refY > 0.2 || rgrid.size ? deckY(x, z, refY) : -1e9; if (d > 0.05) return d; return SURF_Y[rawSurf(x, z)]; },
     surface(x, z, refY = 0) { if (deckY(x, z, refY) > 0.05) return 'road'; return SURF[rawSurf(x, z)]; },
@@ -121,14 +122,14 @@ export function createWorld(c: any): CityWorld {
     },
     signalState(node, heading) {
       const j = nodes[node]?.junc ?? -1; if (j < 0) return 'green'; const J = juncs[j];
-      if (J.ped) { const t = (w.clock + j * 7.3) % 44; return t < 28 ? 'green' : t < 31 ? 'amber' : 'red'; }
-      const t = (w.clock + j * 5.7) % 42, main = Math.abs(Math.sin(heading - J.axis)) < 0.7072;
+      if (J.ped) { const t = (w.clock + w.shift[j] + j * 7.3) % 44; return t < 28 ? 'green' : t < 31 ? 'amber' : 'red'; }
+      const t = (w.clock + w.shift[j] + j * 5.7) % 42, main = Math.abs(Math.sin(heading - J.axis)) < 0.7072;
       return main ? (t < 18 ? 'green' : t < 21 ? 'amber' : 'red') : t < 22.5 ? 'red' : t < 37.5 ? 'green' : t < 40.5 ? 'amber' : 'red';
     },
     walkState(l) {
       if (l.kind !== 0 || l.node < 0) return 'walk'; const j = nodes[l.node].junc; if (j < 0) return 'walk'; const J = juncs[j];
-      if (J.ped) { const t = (w.clock + j * 7.3) % 44; return t > 32 && t < 39 ? 'walk' : t >= 39 && t < 43 ? 'flash' : 'stop'; }
-      const t = (w.clock + j * 5.7) % 42, main = Math.abs(Math.sin(l.heading - J.axis)) < 0.7072; // the road being crossed
+      if (J.ped) { const t = (w.clock + w.shift[j] + j * 7.3) % 44; return t > 32 && t < 39 ? 'walk' : t >= 39 && t < 43 ? 'flash' : 'stop'; }
+      const t = (w.clock + w.shift[j] + j * 5.7) % 42, main = Math.abs(Math.sin(l.heading - J.axis)) < 0.7072; // the road being crossed
       return main ? (t > 22.5 && t < 32 ? 'walk' : t >= 32 && t < 39.5 ? 'flash' : 'stop') : t > 0 && t < 11 ? 'walk' : t >= 11 && t < 20 ? 'flash' : 'stop';
     },
     district(x, z) { let b = 1e12, n = ''; for (const d of districts) { const q = (d.x - x) ** 2 + (d.z - z) ** 2; if (q < b) { b = q; n = d.name; } } return n; },

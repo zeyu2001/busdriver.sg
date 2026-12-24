@@ -45,6 +45,8 @@ export interface Town {
   tables(x: number, z: number, r: number): { x: number; z: number; h: number; key: string }[];
   /** The other tables there: they belong to the crowd. */ taken(place: string): Table[];
   stallNear(x: number, z: number, r: number): P2 | null;
+  /** The free stool nearest to somebody, at the table that stands at (x, z). */ stool(x: number, z: number, from: P2): (P2 & { h: number }) | null;
+  /** People who are not the player and sit there. */ seated: P2[];
   /** For tests. */ spots: Spot[]; /** Room for a stall here, with people in front of it? */ fits(x: number, z: number, h: number): boolean;
 }
 /** Where Ah Huat stands: x, z, heading. Found by `walker.survey()`: every one can be reached on foot from the nearest road, with a wall behind and the street in front where there is one. */
@@ -78,10 +80,11 @@ export function createTown(g: Game, sit: (s: Seat) => void, pat: (x: number, z: 
     if (p.kind === 'hawker' && g.quality.tier !== 'low') for (const [l, f] of [[-5.2, 4], [5.2, 4], [0, 7], [-3.4, 7.4], [3.4, 7.4], [-6.6, 7], [6.6, 7]]) { if (s.tables.length > 5) break; const q = freeNear(g, s.x + fx * f + fz * l, s.z + fz * f - fx * l, 0.15, 1.1, 3, false, (x, z) => far(x, z, 2.5) && g.world.clear(front.x, front.z, x, z)); if (q) s.tables.push({ ...q, h: l + s.h }); }
     const c = freeNear(g, s.x + fx * 1.2 + fz * 3, s.z + fz * 1.2 - fx * 3, 0.15, 0.45, 8, false, (x, z) => far(x, z, 2) && g.world.clear(front.x, front.z, x, z)); if (c && CATS.every((k) => Math.hypot(k.x - c.x, k.z - c.z) > 60)) s.cat = { ...c, h: s.h + 0.8 };
     Object.assign(s.use, { x: front.x, y: 0.15, z: front.z, r: 1.5, text: 'Order a drink', act: () => { town.order = { spot: s, i: Math.floor(g.env.hour * 3 + s.x) % DRINKS.length }; town.order.i = Math.abs(town.order.i); g.audio?.play('objective'); recorded(g, 'hawker_order', 'uncle', s.keeper ?? { x: s.x, y: 0.15, z: s.z }); } });
-    s.more = s.tables.slice(0, 2).map((t, i): Use => ({ x: t.x, y: 0.15, z: t.z, r: 1.7, text: 'Sit down', act() { let best = 0, bd = 9; STOOL.forEach((a, k) => { const q = stool(t, k), d = Math.hypot(q.x - g.me.x, q.z - g.me.z); if (d < bd) { bd = d; best = k; } }); sit({ ...stool(t, best), y: 0.15, kind: 'table', key: s.key + i, ...outOf(t, best) }); } }));
+    s.more = s.tables.slice(0, 2).map((t, i): Use => ({ x: t.x, y: 0.15, z: t.z, r: 1.7, text: 'Sit down', act() { const best = nearest(t, g.me); sit({ ...stool(t, best), y: 0.15, kind: 'table', key: s.key + i, ...outOf(t, best) }); } }));
     if (s.cat) s.more.push({ x: s.cat.x, y: 0.15, z: s.cat.z, r: 1.2, text: 'Pat the cat', act() { s.pats++; pat(s.cat!.x, s.cat!.z, s.key); tell(onPat, s.place.id, `The cat at ${s.place.name}`); } });
   }
   const stool = (t: Table, k: number, r = 0.68) => { const a = t.h + STOOL[k], x = t.x + Math.sin(a) * r, z = t.z + Math.cos(a) * r; return { x, z, h: Math.atan2(t.x - x, t.z - z) }; };
+  const nearest = (t: Table, from: P2) => { let best = 0, bd = 99; STOOL.forEach((_, k) => { const q = stool(t, k), d = Math.hypot(q.x - from.x, q.z - from.z); if (d < bd && !town.seated.some((s) => Math.hypot(s.x - q.x, s.z - q.z) < 0.4)) { bd = d; best = k; } }); return best; };
   const outOf = (t: Table, k: number) => { const q = stool(t, k, 1.25); const f = free(g, q.x, q.z, 0.15) ? q : freeNear(g, q.x, q.z, 0.15, 0.32, 3, true) ?? q; return { ox: f.x, oz: f.z }; };
 
   // ---- building up and taking down
@@ -98,7 +101,8 @@ export function createTown(g: Game, sit: (s: Seat) => void, pat: (x: number, z: 
   }
 
   const town: Town = {
-    order: null, spots, fits,
+    order: null, spots, fits, seated: [],
+    stool(x, z, from) { for (const s of spots) for (const t of s.tables) if (Math.hypot(t.x - x, t.z - z) < 0.3) return stool(t, nearest(t, from)); return null; },
     uses(out) {
       for (const s of spots) if (s.group) { if (s.keeper) out.push(s.use); for (const u of s.more) out.push(u); } for (const r of rests) if (r.up) for (const u of r.uses) out.push(u); if (shelter) out.push(shelterUse);
     },

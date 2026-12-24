@@ -22,7 +22,7 @@ export interface Props extends System {
 
 // Long things are solid across their whole length; these radii are half their depth.
 const RADIUS: Partial<Record<PropKind, number>> = { lamp: 0.2, lamp_double: 0.2, signal: 0.15, signal_arm: 0.22, signal_ped: 0.14, shelter: 1.1, stop_pole: 0.12, bin: 0.26, railing: 0.1, bollard: 0.1, barrier: 0.1, erp: 0.35, bench: 0.35, street_sign: 0.1, dir_sign: 0.4, bridge_span: 0.42, bridge_stairs: 1.1, linkway: 0.12, mrt: 3.2, taxi_stand: 0.9, stall: 1.3, kopi_table: 0.75, cart: 0.9, vending: 0.5, postbox: 0.35, bike_rack: 0.8, planter: 0.45, cone: 0.2, works_barrier: 0.3 };
-const SOFT: PropKind[] = ['bin', 'cone', 'bollard', 'street_sign', 'railing', 'barrier', 'stop_pole', 'kopi_table', 'works_barrier', 'bench', 'postbox', 'bike_rack', 'planter', 'vending', 'signal_ped', 'lamp', 'lamp_double'];
+const SOFT: PropKind[] = ['bin', 'cone', 'bollard', 'street_sign', 'railing', 'barrier', 'stop_pole', 'kopi_table', 'works_barrier', 'bench', 'postbox', 'bike_rack', 'planter', 'vending', 'signal_ped', 'signal', 'signal_arm', 'lamp', 'lamp_double'];
 const FINDS = new Set<PropKind>(['token', 'tissue', 'kopi_bag', 'ticket']), ANIMALS = new Set<PropKind>(['cat', 'otter', 'mynah']), SIGNALS = new Set<PropKind>(['signal', 'signal_arm']);
 const SIZED = new Set<PropKind>(['erp', 'signal_arm', 'zone']); // sx, sz are metres here, not a scale
 const ONE_SIZE = new Set<PropKind>(['dir_sign', 'signal', 'barrier', 'bridge_span', 'bridge_stairs']); // the data carries metres (road width, rail length, deck width and height); these models have that size already

@@ -92,18 +92,19 @@ export function createMenus(root: HTMLElement, events: EventBus, input: Input): 
   }
   const defNext = () => data?.routes.find((r) => !data!.save.routes[r.id]?.stars) ?? data?.routes[0];
 
-  let lastTitle: TitleOptions | null = null, lastPause: PauseOptions | null = null;
+  let /** picked by hand on this title screen */ chosen: RouteDef | null = null, lastTitle: TitleOptions | null = null, lastPause: PauseOptions | null = null;
   let turn: ((r: RouteDef) => void) | null = null, over = false, touched = 0; for (const t of ['pointerdown', 'pointermove', 'keydown'] as const) addEventListener(t, (e) => { if (t !== 'pointermove') touched = performance.now(); else over = (e as PointerEvent).pointerType === 'mouse' && !!(e.target as Element).closest?.('.foot'); }, { passive: true });
   function title(o: TitleOptions) {
-    lastTitle = o; if (data) data.save = o.save; pick = o.onRoute; const n = o.going?.route ?? o.next ?? defNext(), first = o.now?.() ?? n;
+    if (o !== lastTitle) chosen = null; lastTitle = o; if (data) data.save = o.save; pick = o.onRoute; const n = o.going?.route ?? o.next ?? defNext(), film = o.now?.() ?? n, first = chosen ?? n;
     const go = (r?: RouteDef) => { const half = o.going && (!r || r === o.going.route); return `${r ? tile(r) : ''}<span class="tx"><b>${half ? 'Continue shift' : 'Start shift'}</b>${half ? `<small>Next stop ${esc(stopName(o.going!.stop))}</small>` : r ? `<small>${esc(stopName(r.from))} to ${esc(stopName(r.to))}</small>` : ''}</span><svg class="ahead" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7.5 8.5h-4.7V22H9.2V10.5H4.5z" fill="currentColor"/></svg>`; };
     const line = (r?: RouteDef) => (r ? `<b>${esc(r.name)}</b><span>${esc(r.blurb)}</span>` : '');
-    show('title', 'title', `<div class="blind"></div><div class="foot"><p class="line">${line(first)}</p>${data ? `<div class="svcs" role="group" aria-label="Pick a service">${data.routes.map((r) => { const k = data!.save.routes[r.id]?.stars ?? 0; return `<button data-svc="${esc(r.id)}" aria-pressed="${r === first}" aria-label="Service ${esc(r.service)}, ${esc(r.name)}, ${k} of 3 stars">${tile(r)}<i style="--k:${k}"></i></button>`; }).join('')}</div>` : ''}<button class="sign start" data-first>${go(first)}</button>
+    show('title', 'title', `<div class="blind"></div><div class="foot"><p class="line">${line(film)}</p>${data ? `<div class="svcs" role="group" aria-label="Pick a service">${data.routes.map((r) => { const k = data!.save.routes[r.id]?.stars ?? 0; return `<button data-svc="${esc(r.id)}"${r === film ? ' class="on"' : ''} aria-pressed="${r === first}" aria-label="Service ${esc(r.service)}, ${esc(r.name)}, ${k} of 3 stars">${tile(r)}<i style="--k:${k}"></i></button>`; }).join('')}</div>` : ''}<button class="sign start" data-first>${go(first)}</button>
 <nav>${quiet('free', 'wheel', 'Free roam')}${data ? quiet('routes', 'pin', 'Routes') + quiet('depot', 'door', 'Depot') + quiet('album', 'photo', 'Album') + quiet('settings', 'lights', 'Settings') : ''}</nav>${BY}</div>`, null);
     stopAnim = blind(screen!.querySelector('.blind')!); let sel = first; const start = screen!.querySelector<HTMLElement>('.start')!, text = screen!.querySelector<HTMLElement>('.line')!;
-    turn = (r) => { sel = r; start.innerHTML = go(r); text.innerHTML = line(r); screen?.querySelectorAll<HTMLElement>('[data-svc]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.svc === r.id))); };
-    on('[data-svc]', (b) => { const r = data!.routes.find((x) => x.id === b.dataset.svc); if (r) { turn!(r); o.onPick?.(r.id); } });
-    on('.start', () => (sel && sel !== n ? o.onRoute(sel.id) : o.onContinue())); on('[data-go]', (b) => { const g = b.dataset.go!, home = { onBack: () => title(o) }; if (g === 'free') o.onFree(); else if (g === 'routes') routes({ ...home, onPick: o.onPick }); else if (g === 'depot') depot(home); else if (g === 'album') album(home); else settings(home); }); focus();
+    const plates = (f: (x: HTMLElement) => void) => screen?.querySelectorAll<HTMLElement>('[data-svc]').forEach(f), choose = (r: RouteDef) => { sel = chosen = r; start.innerHTML = go(r); plates((x) => x.setAttribute('aria-pressed', String(x.dataset.svc === r.id))); };
+    turn = (r) => { text.innerHTML = line(r); plates((x) => x.classList.toggle('on', x.dataset.svc === r.id)); }; // the films go round by themselves, the button never does
+    on('[data-svc]', (b) => { const r = data!.routes.find((x) => x.id === b.dataset.svc); if (r) { choose(r); turn!(r); o.onPick?.(r.id); } });
+    on('.start', () => (sel && sel !== n ? o.onRoute(sel.id) : o.onContinue())); on('[data-go]', (b) => { const g = b.dataset.go!, home = { onBack: () => title(o) }; if (g === 'free') o.onFree(); else if (g === 'routes') routes({ ...home, onPick: (id) => { chosen = data?.routes.find((x) => x.id === id) ?? chosen; o.onPick?.(id); } }); else if (g === 'depot') depot(home); else if (g === 'album') album(home); else settings(home); }); focus();
   }
 
   function pause(o: PauseOptions) {

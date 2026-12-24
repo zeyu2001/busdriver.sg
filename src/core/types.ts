@@ -116,7 +116,7 @@ export interface GameEvents {
   'bus:horn': { on: boolean };
   'bus:door': { door: 'front' | 'rear'; open: boolean };
   'bus:brake': { hard: number };                 // 0..1, fired once when braking gets harsh
-  'bus:bump': { speed: number; what: 'car' | 'building' | 'prop' | 'tree' | 'kerb' | 'barrier' | 'person'; x: number; z: number };
+  'bus:bump': { speed: number; what: 'car' | 'building' | 'prop' | 'tree' | 'kerb' | 'barrier' | 'person'; x: number; z: number; /** Which street furniture went down. */ prop?: string };
   'bus:indicator': { side: -1 | 0 | 1 };         // -1 left
   'bus:enter': {}; 'bus:exit': {};
   'stop:near': { stop: BusStop; dist: number };

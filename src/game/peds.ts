@@ -48,6 +48,7 @@ export function createPeds(g: Game): Peds & { readonly busy: number; readonly pe
   }
   function settle(p: Ped, s: Spot) { p.mode = 'stay'; p.spot = s; s.ped = p; p.h.x = s.x; p.h.y = s.y; p.h.z = s.z; p.face = s.h; if (s.seat) p.h.heading = s.h; p.h.anim = s.anim; p.mood = s.anim; p.cur = p.h.speed = 0; p.t = 3 + rnd() * 9; }
   /** Stop and turn to the bus (or whatever is at x, z) with this expression for a while. */
+  /** m/s: slower than this nobody falls over, they step back and scold. */ const PUSH = 2.8;
   function react(p: Ped, anim: PedAnim, secs: number, x = g.bus.x, z = g.bus.z) { leaveKerb(p); p.mode = 'react'; p.t = secs; p.face = Math.atan2(x - p.h.x, z - p.h.z); p.mood = anim; p.cool = secs + 5; p.phone = Math.min(p.phone, -4); }
   function resume(p: Ped) {
     if (p.link && p.along > 0.4 && W.surface(p.h.x, p.h.z, p.h.y) === 'road') { p.mode = 'cross'; p.mood = 'walk'; p.hurry = 2.5; const L = Math.hypot(p.link.bx - p.link.ax, p.link.bz - p.link.az); if (p.along < L * 0.4) { p.end = p.end ? 0 : 1; aim(p, L); } return; }
@@ -72,10 +73,10 @@ export function createPeds(g: Game): Peds & { readonly busy: number; readonly pe
   function aim(p: Ped, L: number) { const l = p.link!, e = p.end, x0 = endX(l, e), z0 = endZ(l, e), ux = (endX(l, 1 - e) - x0) / L, uz = (endZ(l, 1 - e) - z0) / L, off = 0.25 + p.rnd * 1.1; p.x1 = endX(l, 1 - e) + uz * off; p.z1 = endZ(l, 1 - e) - ux * off; p.along = (p.h.x - x0) * ux + (p.h.z - z0) * uz; }
   function setOff(p: Ped, mood: PedAnim, due: number) { leaveKerb(p); const l = p.link!, L = Math.hypot(l.bx - l.ax, l.bz - l.az); p.mode = 'cross'; p.mood = mood; p.due = due; p.t = L / p.v + 12; p.last = p.id; aim(p, L); }
   /** Will anything on wheels be here within T seconds? At a zebra only what can no longer stop counts. */
-  function wheels(ax: number, az: number, bx: number, bz: number, T: number, zebra: boolean, bold = false): boolean {
+  function wheels(y: number, ax: number, az: number, bx: number, bz: number, T: number, zebra: boolean, bold = false): boolean {
     const L = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / L, uz = (bz - az) / L;
     for (let i = -1; i < g.traffic.cars.length; i++) {
-      const c = i < 0 ? g.bus : g.traffic.cars[i], rx = c.x - ax, rz = c.z - az; if (rx * rx + rz * rz > 8100) continue; const along = rx * ux + rz * uz; if (along < -2.5 || along > L + 2.5) continue;
+      const c = i < 0 ? g.bus : g.traffic.cars[i], rx = c.x - ax, rz = c.z - az; if (rx * rx + rz * rz > 8100 || (i >= 0 && Math.abs(g.traffic.cars[i].h.y - y) > 3 /* on a bridge overhead */)) continue; const along = rx * ux + rz * uz; if (along < -2.5 || along > L + 2.5) continue;
       const half = i < 0 ? bus.F : g.traffic.cars[i].h.length / 2, across = rx * uz - rz * ux, w = c.speed * (Math.sin(c.heading) * uz - Math.cos(c.heading) * ux), d = Math.abs(across) - half, v = Math.abs(w); if (d < 1.4) return v > 0.4 || !zebra; if (across * w >= 0 || v < 0.4) continue;
       if (bold) { const t0 = d / v, t1 = (d + half * 2) / v, w0 = (L / T) * t0, w1 = (L / T) * t1; if (i < 0 ? w0 < along + 3.2 : w0 < along + 2 && w1 > along - 2) return true; continue; } // the bold ones only ask who is where when
       if (zebra ? d < (v * v) / (i < 0 ? 4 : 6) + 3 : d / v < T + (i < 0 ? 1.6 : 0.8)) return true;
@@ -84,9 +85,9 @@ export function createPeds(g: Game): Peds & { readonly busy: number; readonly pe
   function look4gap(p: Ped, dt: number) { // standing at the kerb
     const l = p.link!, L = Math.hypot(l.bx - l.ax, l.bz - l.az), T = L / (p.v * 1.1); p.due -= dt;
     if (l.kind === 0) {
-      const s = W.walkState(l); if (s !== 'walk') { red[p.id] = g.time; if (s === 'stop' && L < 16 && p.kind !== 'kid' && p.kind !== 'police' && !p.grp && rnd() < 0.004 && !wheels(l.ax, l.az, l.bx, l.bz, T, false)) setOff(p, 'walk', T + 2); return; } // hardly anybody goes on red, and only when it is empty
-      const gone = g.time - red[p.id], left = GREEN[W.juncs[W.nodes[l.node]?.junc]?.ped ? 0 : 1] - (gone > 10 ? 6 : gone); if (gone > 0.25 + p.rnd * 0.9 && L / 2.1 < left && !wheels(l.ax, l.az, l.bx, l.bz, 1, true)) setOff(p, 'walk', left);
-    } else if (yieldT <= 0 && !wheels(l.ax, l.az, l.bx, l.bz, T, l.kind === 1)) setOff(p, 'walk', T + 3); else if (l.kind === 2 && p.due < 0) { p.last = p.id; stroll(p); }
+      const s = W.walkState(l); if (s !== 'walk') { red[p.id] = g.time; if (s === 'stop' && L < 16 && p.kind !== 'kid' && p.kind !== 'police' && !p.grp && rnd() < 0.004 && !wheels(p.h.y, l.ax, l.az, l.bx, l.bz, T, false)) setOff(p, 'walk', T + 2); return; } // hardly anybody goes on red, and only when it is empty
+      const gone = g.time - red[p.id], left = GREEN[W.juncs[W.nodes[l.node]?.junc]?.ped ? 0 : 1] - (gone > 10 ? 6 : gone); if (gone > 0.25 + p.rnd * 0.9 && L / 2.1 < left && !wheels(p.h.y, l.ax, l.az, l.bx, l.bz, 1, true)) setOff(p, 'walk', left);
+    } else if (yieldT <= 0 && !wheels(p.h.y, l.ax, l.az, l.bx, l.bz, T, l.kind === 1)) setOff(p, 'walk', T + 3); else if (l.kind === 2 && p.due < 0) { p.last = p.id; stroll(p); }
   }
   function arrive(p: Ped) {
     const l = p.link!, far = p.end ? 0 : 1; p.ring = far ? l.ringB : l.ringA; p.s = far ? l.sB : l.sA; p.k = -1; pave.at(p.ring, p.s, -1, A); p.k = A.k; if (!p.grp || p.grp.lead === p) p.dir = rnd() < 0.5 ? 1 : -1; p.hurry = 0; if (p.id < 0 && l.kind === 2 && p.mood === 'wave' && Math.hypot(g.bus.x - p.h.x, g.bus.z - p.h.z) < 45 && rnd() < 0.8) { attach(p); react(p, 'wave', 1.4); say(p, 'jaywalk_excuse'); return; }
@@ -98,7 +99,7 @@ export function createPeds(g: Game): Peds & { readonly busy: number; readonly pe
     pave.at(p.ring, p.s, p.k, A); let seen = false; for (let t = 1; t < 25; t += 0.5) { const x = A.x - A.nx * t, z = A.z - A.nz * t, road = W.surface(x, z, 0.15) === 'road'; if (road) { if (t < 4 || seen) seen = true; else return null; } else if (seen) { const q = pave.nearest(x - A.nx * 2.2, z - A.nz * 2.2, 4.5); if (!q || q.ring === p.ring) return null; pave.at(q.ring, q.s, 0, B); return { ax: A.x, az: A.z, bx: B.x, bz: B.z, kind: 2, node: -1, heading: 0, ringA: p.ring, sA: p.s, ringB: q.ring, sB: q.s }; } else if (t > 3) return null; } return null;
   }
   function jaywalk(p: Ped, bold: number): boolean {
-    if (p.link || p.kind === 'kid' || p.kind === 'police' || (p.grp && bold <= 0)) return false; const l = over(p); if (!l) return false; const L = Math.hypot(l.bx - l.ax, l.bz - l.az), v = Math.max(2, p.v * 1.4); if (bold > 0 && (bus.c * (l.ax - g.bus.x) - bus.s * (l.az - g.bus.z)) * (bus.c * (l.bx - g.bus.x) - bus.s * (l.bz - g.bus.z)) > 0) return false; /* only across the captain's own road */ if (wheels(l.ax, l.az, l.bx, l.bz, L / v, false, bold > 0)) return false;
+    if (p.link || p.kind === 'kid' || p.kind === 'police' || (p.grp && bold <= 0)) return false; const l = over(p); if (!l) return false; const L = Math.hypot(l.bx - l.ax, l.bz - l.az), v = Math.max(2, p.v * 1.4); if (bold > 0 && (bus.c * (l.ax - g.bus.x) - bus.s * (l.az - g.bus.z)) * (bus.c * (l.bx - g.bus.x) - bus.s * (l.bz - g.bus.z)) > 0) return false; /* only across the captain's own road */ if (wheels(p.h.y, l.ax, l.az, l.bx, l.bz, L / v, false, bold > 0)) return false;
     p.link = l; p.id = -1; p.end = 0; setOff(p, bold > 0 ? 'wave' : 'walk', L / v); p.hurry = 20; return true;
   }
 
@@ -186,7 +187,8 @@ export function createPeds(g: Game): Peds & { readonly busy: number; readonly pe
       if (Math.abs(x) < H && z < F && z > -K) { // touching: whatever happens, never under the bus
         const px = H - Math.abs(x), pf = F - z, pr = K + z, side = x >= 0 ? 1 : -1, lead = (v >= 0 ? pf : pr) < px + 0.35 && av > 0.2, vn = lead ? av : px < Math.min(pf, pr) ? (b.yaw * z + b.slide) * side : 0; let nx = x, nz = z;
         if (lead) { nz = v >= 0 ? F : -K; nx = x + side * (av > 1.5 ? 5 : 1.8) * dt; } else if (px <= Math.min(pf, pr)) nx = side * H; else nz = pf < pr ? F : -K; h.x = b.x + bus.c * nx + bus.s * nz; h.z = b.z - bus.s * nx + bus.c * nz; solid(p);
-        if (vn > 1.5 && p.mode !== 'down') { const s = lead ? 2.6 + av * 0.12 : vn + 1.5, f = lead ? v * 0.75 : 0; knock(p, (bus.c * side * s + bus.s * f), (-bus.s * side * s + bus.c * f), vn); if (lead) p.vx += bus.c * side; } else if (p.mode === 'stay' || p.mode === 'wait') { if (p.spot) { p.spot.ped = null; p.spot = null; } react(p, 'idle', 0.6); } continue;
+        if (vn > 0.7 && vn <= PUSH && p.mode !== 'down') { if (p.mode !== 'react' && p.cool <= 0) { react(p, 'angry', 1.5); say(p, 'crash_person_near'); } }
+        else if (vn > PUSH && p.mode !== 'down') { const s = lead ? 2.6 + av * 0.12 : vn + 1.5, f = lead ? v * 0.75 : 0; knock(p, (bus.c * side * s + bus.s * f), (-bus.s * side * s + bus.c * f), vn); if (lead) p.vx += bus.c * side; } else if (p.mode === 'stay' || p.mode === 'wait') { if (p.spot) { p.spot.ped = null; p.spot = null; } react(p, 'idle', 0.6); } continue;
       }
       if (p.mode === 'down' || p.mode === 'flee' || av < 0.35) continue; const ahead = v > 0 ? z - bus.F : -bus.B - z;
       if (ahead > -0.6) { const e = x - k * z * z * 0.5, t = ahead / av; if (Math.abs(e) < bus.H + 0.42 && t < 1.25 && ahead < 22) { dodge(p, e, t, v); continue; }

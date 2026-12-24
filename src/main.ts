@@ -26,6 +26,7 @@ import { createMenus } from './ui/menus';
 import type { Game } from './game/api';
 import { createBus } from './game/drive';
 import { createCam } from './game/camera';
+import { createFlow } from './game/flow';
 import { createIntro } from './game/intro';
 import { createMirrors } from './game/mirrors';
 import { createCaptain } from './game/captain';
@@ -70,7 +71,7 @@ async function boot() {
     scene, camera, renderer, world, events, quality, time: 0, env: sky.env, dt: 0, mode: 'title' as Mode, paused: false, view: 'chase', stream, sky, input, hud, menus, audio: null, voices: null, save, persist() { saveT = 0.5; },
     me: { x: 0, y: 0, z: 0, heading: 0, speed: 0, handle: null, onGround: true }, shop: SHOP, places: world.places, px: 0, pz: 0, objective: null,
     shake: (k: number) => cam.shake(k), glance: (x: number, y: number, z: number, s: number) => cam.glance(x, y, z, s),
-    say(sit, who, pos) { const v = g.voices, l = v?.pick(sit, who); if (v && l) v.say(l, who && l.who.includes(who) ? who : l.who[Math.floor(Math.random() * l.who.length)], pos); },
+    say(sit, who, pos) { const v = g.voices, l = v?.pick(sit, who); if (v && l) v.say(l, who && l.who.includes(who) ? who : l.who[Math.floor(Math.random() * l.who.length)], pos); return !!l; },
     money(delta, why) { save.money = Math.max(0, Math.round((save.money + delta) * 100) / 100); events.emit('money', { delta, total: save.money, why }); g.persist(); },
     points(n, why, at) { events.emit('score', { points: Math.round(n * perk.points), why, ...at }); },
     async teleport(x, z, h) { $('fade').classList.add('on'); g.bus.hold = true; await new Promise((r) => setTimeout(r, 360)); stream.eager = true; g.px = x; g.pz = z; g.bus.place(x, z, h); g.traffic.clear(x, z, 60); g.peds.clear(x, z, 30); const t0 = performance.now(); stream.live = false; while (!stream.ready(x, z, 220) && performance.now() - t0 < 15000) await frame(); g.bus.place(x, z, h); cam.snap(); await frame(); await frame(); stream.eager = false; stream.live = true; $('fade').classList.remove('on'); g.bus.hold = false; },
@@ -90,7 +91,7 @@ async function boot() {
   Object.assign(g, sys.create(g)); Object.assign(window, { game: g, THREE, cam, bus });
 
   bus.place(...start); g.px = bus.x; g.pz = bus.z;
-  const intro = createIntro(g, { fade: (on) => $('fade').classList.toggle('on', on), frame, show: (r) => menus.tour(r), busy: () => menus.busy, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  const flow = createFlow(g), intro = createIntro(g, { fade: (on) => $('fade').classList.toggle('on', on), frame, show: (r) => menus.tour(r), busy: () => menus.busy, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
 
   // ---- sound starts with the first touch, as browsers want
   const wake = () => { if (g.audio || params.has('mute')) return; try { const a = createAudio(events); g.audio = a; a.setVolumes(save.settings.sound, save.settings.music, save.settings.voice); a.horn(save.equip.horn as HornId, false); void a.unlock(); const v = createVoices(events, a.ctx, a.out.voice); g.voices = v; void v.load(); } catch (e) { console.warn('no sound', e); } };
@@ -141,7 +142,7 @@ async function boot() {
   }
   let last = performance.now(), ema = 16, ratio = quality.pixelRatio, ratioT = 3; const size = () => { renderer.setSize(innerWidth, innerHeight, false); post?.resize(innerWidth * ratio, innerHeight * ratio); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
   const step = (dt: number) => {
-    g.dt = dt; g.time += dt; G.uTime.value = g.time; world.tick(dt); const driving = g.mode === 'drive';
+    g.dt = dt; g.time += dt; G.uTime.value = g.time; world.tick(dt); flow.update(dt); const driving = g.mode === 'drive';
     if (driving || g.mode === 'walk') {
       if (input.pressed('pause')) { pause(); return; } if (input.pressed('map')) hud.map(!hud.mapOpen); if (input.pressed('camera') && driving) { g.view = g.view === 'chase' ? 'cockpit' : 'chase'; input.setMode('drive', g.view); }
       if (driving && !bus.hold) { const slow = Math.abs(bus.speed) < 0.38; if (input.pressed('door')) { if (slow) bus.doorsWant = !bus.doorsWant; else if (Math.abs(bus.speed) < 5) doorT = 2.5; } if ((doorT -= dt) > 0 && slow) { doorT = 0; bus.doorsWant = true; } /* pressed a moment too early: they open once she stands */ if (input.pressed('indL')) { bus.indicator = bus.indicator === -1 ? 0 : -1; events.emit('bus:indicator', { side: bus.indicator }); } if (input.pressed('indR')) { bus.indicator = bus.indicator === 1 ? 0 : 1; events.emit('bus:indicator', { side: bus.indicator }); } if (input.pressed('lights')) bus.head = !bus.head; }
@@ -181,7 +182,7 @@ async function boot() {
   stream.eager = false; sky.refreshFarShadows();
   if (!direct) home(); else if (params.has('free')) await begin(null, false); else if (params.has('route')) await begin(world.routes.find((r) => r.id === params.get('route')) ?? r0, false); else home();
   if (params.get('view') === 'cockpit') g.view = 'cockpit';
-  if (import.meta.env.DEV) { robot = (await import('./dev/robot')).createRobot(g, step, begin as never); Object.assign(window, { robot, __loop: loop }); if (params.has('robot')) void robot.start(params.get('robot') || r0.id); }
+  if (import.meta.env.DEV) { robot = (await import('./dev/robot')).createRobot(g, step, begin as never); Object.assign(window, { robot, __loop: loop, __flow: flow }); if (params.has('robot')) void robot.start(params.get('robot') || r0.id); }
   renderer.setAnimationLoop(loop); Object.assign(window, { __ready: true, step, setMode, begin, home, intro });
 }
 boot().catch((e) => { console.error('boot failed', e); const d = document.createElement('p'); d.style.cssText = 'position:fixed;inset:auto 0 12% 0;text-align:center;color:#fff;font:16px system-ui;padding:0 24px;z-index:99'; d.textContent = 'The bus could not start: ' + (e instanceof Error ? e.message : e) + '. Try another browser, or reload.'; document.body.append(d); });

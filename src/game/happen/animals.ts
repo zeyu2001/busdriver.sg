@@ -16,12 +16,12 @@ export const otters: Act = {
     const n = 5 + Math.floor(g.random() * 3), at = (k: number) => o.kerb + 1.1 + k * 1.05, list = Array.from({ length: n }, (_, k) => { const s = k === 0 ? 1.5 : k > 1 && k < n - 1 ? 0.85 + 0.08 * (k % 3) : 1.35; return { u: at(k), a: (g.random() - 0.5) * 0.7, s, x: 0, z: 0, y: 0, h: 0, stare: 0, run: 0, side: 0, off: 0, gone: false }; });
     for (const e of list) { road.pt(o, e.a, e.u, pt); e.x = pt.x; e.z = pt.z; e.y = road.y(o, e.x, e.z); e.h = o.heading - Math.PI / 2; } const refs = cast.props('otter', list.map((e, k) => ({ x: e.x, y: e.y, z: e.z, h: e.h, sx: e.s, sy: e.s, sz: e.s, seed: k / 7 })));
     const eyes = cast.add(t.models.eyes(n), () => { eyes.geometry.dispose(); (eyes.material as THREE.Material).dispose(); }), E = eyes.geometry.attributes.position as THREE.BufferAttribute; let time = 0, go = false, waited = 0, scared = 0, told = 0, thanked = false, squeak = 0; const end = -o.far - 1.2 - n * 0.2;
-    t.tell(g, 'boss', 'Otter family ahead. They don\'t look left, they don\'t look right.');
+    t.tell(g, 'boss', ['Otter family ahead. They don\'t look left, they don\'t look right.', 'Otters crossing. Ten of them, zero of them in a hurry.', 'Slow down, slow down. The otters going for breakfast.']);
     return {
       step(dt) {
         time += dt; squeak -= dt; const b = g.bus, d = road.to(o.x, o.z, o.heading); let on = 0, done = 0; cast.block.length = 0; if (!go && (d < 24 + Math.abs(b.speed) * 3)) go = true;
         if (!told && d < 48 && d > 0) { told = 1; g.coach.hint('happen:otters', 'Otters! Stop and let the family cross.'); t.riders(g, 'otter_crossing'); }
-        if (t.toot && d < 45 && d > -4) { if (told < 2) for (const e of list) if (!e.gone && e.u < o.kerb && e.u > -o.far) e.stare = 1.6 + g.random() * 0.6; sound.at('squeak', o.x, 0.3, o.z, 1, 0.9); if (told < 2) { told = 2; t.tell(g, 'student_f', 'They stop to look at you! Horn is not for otters lah.'); } }
+        if (t.toot && d < 45 && d > -4) { if (told < 2) for (const e of list) if (!e.gone && e.u < o.kerb && e.u > -o.far) e.stare = 1.6 + g.random() * 0.6; sound.at('squeak', o.x, 0.3, o.z, 1, 0.9); if (told < 2) { told = 2; t.tell(g, 'student_f', ['They stop to look at you! Horn is not for otters lah.', 'You horn, they pose. Now even slower.', 'Bro, they think you are their fan.']); } }
         for (let k = 0; k < n; k++) {
           const e = list[k]; if (e.gone) { done++; continue; } const gap = road.gap(e.x, e.z), v = Math.abs(b.speed), near = d > -14 && gap < Math.max(1.2, v * 0.32) && v > 1.2; let sp = 0;
           if (near && !e.run) { e.run = 1; e.side = Math.sign(road.side(e.x, e.z)) || 1; e.stare = 0; scared++; if (squeak < 0) { squeak = 0.25; sound.at('squeak', e.x, 0.3, e.z, 1, 1 / e.s); } }
@@ -40,7 +40,7 @@ export const otters: Act = {
         if (on && d < 34 && d > 1.5 && Math.abs(b.speed) < 2.2) waited += dt;
         if (!thanked && (done === n || (scared && time > 6 && !on))) {
           thanked = true; const p = { x: o.x, y: 1.6, z: o.z };
-          if (scared) { g.law.add(0.3, 'Otters ran for their lives'); t.tell(g, 'auntie', 'Aiyoh, the otters! They got more fans than you, you know.'); }
+          if (scared) { g.law.add(0.3, 'Otters ran for their lives'); t.tell(g, 'auntie', ['Aiyoh, the otters! They got more fans than you, you know.', 'So cute! Last week they ate somebody\'s koi. Eight thousand dollar.', 'See the small one! Behind! Wait for the small one!']); }
           else if (waited > 0.8) { g.points(60, 'Bishan family say thank you', p); sound.at('squeak', o.x, 0.3, o.z, 0.8, 1.2); t.tell(g, 'uncle', ['Even the otters have right of way. Correct, correct.', 'No ticket, no card, all walk. Correct what.', 'The big one nodded at you. I saw.'][Math.floor(g.random() * 3)]); }
           else if (d < 60) g.points(15, 'Otters crossed', p);
         }
@@ -58,7 +58,7 @@ export const mynahs: Act = {
     return { step(dt) {
       const b = g.bus, v = Math.abs(b.speed), d = road.to(o.x, o.z, o.heading); let wake = t.toot && d < 40;
       for (let i = 0; i < n; i++) { if (up[i]) continue; const p = P[i], gap = road.gap(p.x, p.z), scare = gap < 2.6 + v * 0.42 && (v > 0.8 || gap < 1); if (scare || wake || road.car(p.x, p.z, 3.5)) { up[i] = 1; const a = b.heading + (g.random() - 0.5) * 2; refs[i].kick(Math.sin(a) * 6, Math.cos(a) * 6); g.audio?.at('mynah', p.x, p.y + 1, p.z, 0.6); flown++; if (scare && flown === 1) { fast = v; } } }
-      if (flown === n) done += dt; if (done > 0.6) { if (fast > 0 && fast < 7) g.points(10, 'Slow for the mynahs', { x: o.x, y: 2, z: o.z }); else if (fast > 9) t.tell(g, 'uncle', 'Mynah don\'t pay fare, so they also don\'t complain.'); return true; } return d < -30;
+      if (flown === n) done += dt; if (done > 0.6) { if (fast > 0 && fast < 7) g.points(10, 'Slow for the mynahs', { x: o.x, y: 2, z: o.z }); else if (fast > 9) t.tell(g, 'uncle', ['Mynah don\'t pay fare, so they also don\'t complain.', 'These birds own the road. We only borrow.', 'Yesterday one took my curry puff. That one, I remember the face.']); return true; } return d < -30;
     } };
   },
 };
@@ -81,7 +81,7 @@ export const cat: Act = {
         else {
           const dx = kx - x, dz = kz - z, l = Math.hypot(dx, dz), sp = how === 'rush' || how === 'shout' || gap < 2.2 ? 7 : 1.15, k = Math.min(1, (sp * dt) / Math.max(l, 1e-4)); x += dx * k; z += dz * k; h += wrap(Math.atan2(dx, dz) - h) * Math.min(1, dt * 9); ref.set(x, W.groundY(x, z, 0.3) + 0.03 * Math.abs(Math.sin(w * sp * 6)), z, h);
           if (l < 0.1) { const p = { x, y: 1, z };
-            if (how === 'horn') { g.points(40, 'Woke the cat politely', p); t.tell(g, 'auntie', 'So gentle, this captain. The cat also never angry.'); } else if (how === 'wait') g.points(20, 'Waited for the cat', p);
+            if (how === 'horn') { g.points(40, 'Woke the cat politely', p); t.tell(g, 'auntie', ['So gentle, this captain. The cat also never angry.', 'Cat move, bus move. This is how we live together.', 'That one is the boss of the bus stop. You must greet first.']); } else if (how === 'wait') g.points(20, 'Waited for the cat', p);
             else { g.law.add(how === 'rush' ? 0.25 : 0.15, how === 'rush' ? 'Cat had to run' : 'Shouted at a cat'); lady = cast.person('makcik', kx + cs * 1.4 - sn, kz - sn * 1.4 - cs, Math.atan2(b.x - kx, b.z - kz), 'angry'); g.say('cat_lady', 'makcik', lady ? lady.h : { x: kx, y: 1.5, z: kz }); }
             return true; }
         }

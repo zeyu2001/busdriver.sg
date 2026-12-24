@@ -65,7 +65,7 @@ export function createShift(g: Game): Shift {
   function shave(dt: number) {
     const b = g.bus, S = b.spec, f = S.wheelbase / 2 + S.frontOverhang, r = -S.wheelbase / 2 - S.rearOverhang; closeT -= dt; touchT -= dt; if ((chainT -= dt) < 0) chain = 0; if (Math.abs(b.speed) < 7 && !close.size) return; if (close.size > 20) close.clear();
     for (const c of g.traffic.cars) {
-      const dx = c.x - b.x, dz = c.z - b.z, was = close.get(c); if (dx * dx + dz * dz > 170) { if (was !== undefined) close.delete(c); continue; }
+      const dx = c.x - b.x, dz = c.z - b.z, was = close.get(c); if (dx * dx + dz * dz > 170 || Math.abs(c.h.y - b.y) > 3) { if (was !== undefined) close.delete(c); continue; }
       let gap = 9; const w = c.h.width / 2, reach = Math.max(0, c.h.length / 2 - w); for (const t of [reach, 0, -reach]) { b.toLocal(c.x + Math.sin(c.heading) * t, c.z + Math.cos(c.heading) * t, loc); gap = Math.min(gap, Math.hypot(loc.x - clamp(loc.x, -S.width / 2, S.width / 2), loc.z - clamp(loc.z, r, f)) - w); }
       const speed = Math.hypot(Math.sin(b.heading) * b.speed - Math.sin(c.heading) * c.speed, Math.cos(b.heading) * b.speed - Math.cos(c.heading) * c.speed);
       if (gap < 0.5 && speed > 6 && b.speed > 7) close.set(c, Math.min(was ?? 9, gap));

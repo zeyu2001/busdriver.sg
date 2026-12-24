@@ -25,7 +25,10 @@ export interface Act { id: string; /** Needs a view that few places have: once i
 const PEDVOICE: Partial<Record<PedKind, SpeakerKind>> = { kid: 'ahboy', worker: 'anneh', captain: 'uncle' };
 export const voiceOf = (k: PedKind): SpeakerKind => PEDVOICE[k] ?? (k as SpeakerKind);
 /** A written line without a clip. at = who says it, in the street; without it a passenger, or the radio for Auntie Mei. */
-export function tell(g: Game, who: SpeakerKind, line: string, at?: { x: number; y: number; z: number } | null) { g.events.emit('say', { who, line, x: at?.x, y: at?.y, z: at?.z, from: who === 'boss' ? 'radio' : at ? 'world' : 'bus' }); }
+const heard = new Map<string, number>(); let hearing = 0;
+/** Of several wordings the one that was used longest ago, or never. */
+export const least = (lines: string[]): string => { const l = lines.map((t) => ({ t, k: heard.has(t) ? heard.get(t)! : -Math.random() })).sort((a, b) => a.k - b.k)[0].t; heard.set(l, ++hearing); return l; };
+export function tell(g: Game, who: SpeakerKind, say: string | string[], at?: { x: number; y: number; z: number } | null) { const line = typeof say === 'string' ? say : least(say); g.events.emit('say', { who, line, x: at?.x, y: at?.y, z: at?.z, from: who === 'boss' ? 'radio' : at ? 'world' : 'bus' }); }
 /** A recorded line from the passengers, or from somebody in the street when the bus is empty. */
 export function riders(g: Game, sit: Situation, p?: PersonHandle | null, who?: SpeakerKind) { if (p) g.say(sit, voiceOf(p.kind), p); else if (g.pax.aboard > 0 && g.view !== 'walk') g.say(sit, who); }
 
@@ -59,7 +62,7 @@ export class Road {
   /** Metres between a point and the side of the bus, 0 = touching or inside. */
   gap(x: number, z: number): number { const b = this.g.bus, S = b.spec, l = b.toLocal(x, z, this.loc); return Math.hypot(Math.max(0, Math.abs(l.x) - S.width / 2), Math.max(0, l.z - S.wheelbase / 2 - S.frontOverhang, -S.wheelbase / 2 - S.rearOverhang - l.z)); }
   /** Is a moving car about to drive over this point? */
-  car(x: number, z: number, reach: number): boolean { for (const c of this.g.traffic.cars) { if (Math.abs(c.speed) < 0.8) continue; const dx = x - c.x, dz = z - c.z, s = Math.sin(c.heading), k = Math.cos(c.heading), a = dx * s + dz * k; if (Math.abs(dx * k - dz * s) < c.h.width / 2 + 0.35 && a > -c.h.length / 2 && a < c.h.length / 2 + reach) return true; } return false; }
+  car(x: number, z: number, reach: number): boolean { for (const c of this.g.traffic.cars) { if (Math.abs(c.speed) < 0.8 || Math.abs(c.h.y - this.g.bus.y) > 3) continue; const dx = x - c.x, dz = z - c.z, s = Math.sin(c.heading), k = Math.cos(c.heading), a = dx * s + dz * k; if (Math.abs(dx * k - dz * s) < c.h.width / 2 + 0.35 && a > -c.h.length / 2 && a < c.h.length / 2 + reach) return true; } return false; }
   /** Which side of the bus a point is on, metres to the left. */
   side(x: number, z: number): number { return this.g.bus.toLocal(x, z, this.loc).x; }
   pt(s: Spot, along: number, left: number, o: Pt): Pt { this.g.world.lanePoint(s.edge, s.s + s.dir * along, 0, s.dir, o); o.x += Math.cos(o.heading) * left; o.z -= Math.sin(o.heading) * left; return o; }
