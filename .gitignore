@@ -1,0 +1,7 @@
+node_modules
+dist
+tools/world/raw
+__pycache__
+*.log
+.vercel
+.env*
