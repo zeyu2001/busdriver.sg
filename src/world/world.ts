@@ -70,6 +70,13 @@ export function createWorld(c: any): CityWorld {
     return best;
   };
 
+  /** The lowest raised road over y at this place (its surface), or Infinity. */
+  const roofY = (x: number, z: number, y: number): number => {
+    const l = rgrid.get(gk(Math.floor(x / CELL), Math.floor(z / CELL))); if (!l) return Infinity; let best = Infinity;
+    for (const i of l) { const r = raised[i], dx = r.x1 - r.x0, dz = r.z1 - r.z0, L2 = dx * dx + dz * dz || 1e-6, t = ((x - r.x0) * dx + (z - r.z0) * dz) / L2; if (t < -0.05 || t > 1.05) continue; if (Math.abs((x - r.x0) * dz - (z - r.z0) * dx) / Math.sqrt(L2) > r.hw + 1) continue; const h = r.y0 + (r.y1 - r.y0) * Math.min(1, Math.max(0, t)); if (h > y && h < best) best = h; }
+    return best;
+  };
+
   const cv = c.cover ?? { w: 1, h: 1, rle: [0, 1] }, data = new Uint8Array(cv.w * cv.h); for (let i = 0, k = 0; i < cv.rle.length; i += 2) { data.fill(cv.rle[i], k, k + cv.rle[i + 1]); k += cv.rle[i + 1]; }
   interface Chunk { ox: number; oz: number; n: number; res: number; grid: Uint8Array; solids: Float32Array; posts: Float32Array }
   const chunks = new Map<string, Chunk>(), extra = new Map<string, Float32Array>();
@@ -84,11 +91,12 @@ export function createWorld(c: any): CityWorld {
     bounds: { minX, maxX, minZ, maxZ }, chunkSize: CH, nodes, edges, stops, routes, rings, links, places, spots, juncs, raised, clock: 0, shift: new Float32Array(juncs.length), cover: { x0: minX, z0: minZ, step: 10, w: cv.w, h: cv.h, data },
     tick(dt) { w.clock += dt; },
     groundY(x, z, refY = 0) { const d = refY > 0.2 || rgrid.size ? deckY(x, z, refY) : -1e9; if (d > 0.05) return d; return SURF_Y[rawSurf(x, z)]; },
+    roofY,
     surface(x, z, refY = 0) { if (deckY(x, z, refY) > 0.05) return 'road'; return SURF[rawSurf(x, z)]; },
-    nearestEdge(x, z, maxDist = 30, heading) {
+    nearestEdge(x, z, maxDist = 30, heading, y) {
       let bd = maxDist, be = -1, bk = 0, bt = 0; const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL), R = Math.ceil(maxDist / CELL);
       for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { const l = grid.get(gk(i, j)); if (!l) continue;
-        for (let q = 0; q < l.length; q += 2) { const e = edges[l[q]], k = l[q + 1], p = e.pts, x0 = p[k * 3], z0 = p[k * 3 + 2], dx = p[k * 3 + 3] - x0, dz = p[k * 3 + 5] - z0, L2 = dx * dx + dz * dz || 1e-6, t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / L2)); let d = Math.hypot(x0 + dx * t - x, z0 + dz * t - z);
+        for (let q = 0; q < l.length; q += 2) { const e = edges[l[q]], k = l[q + 1], p = e.pts, x0 = p[k * 3], z0 = p[k * 3 + 2], dx = p[k * 3 + 3] - x0, dz = p[k * 3 + 5] - z0, L2 = dx * dx + dz * dz || 1e-6, t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / L2)); if (y !== undefined && Math.abs(p[k * 3 + 1] + (p[k * 3 + 4] - p[k * 3 + 1]) * t - y) > 3) continue; let d = Math.hypot(x0 + dx * t - x, z0 + dz * t - z);
           if (heading !== undefined) { const h = Math.atan2(dx, dz); let off = Math.abs(wrap(h - heading)); if (e.lanesB > 0) off = Math.min(off, Math.PI - off); d += off * 6; }
           if (d < bd) { bd = d; be = e.id; bk = k; bt = t; } } }
       if (be < 0) return null;

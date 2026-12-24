@@ -30,6 +30,8 @@ const PATIENCE = { boss: 25, announcer: 14, dj: 5, bus: 2.5 };
 const COOL: Partial<Record<Situation, number>> = { thank_you: 2.5, board_greet: 5, crash_person_near: 2, crash_car: 3, hard_brake: 5, sharp_turn: 9, smooth_ride: 25, announcements: 0, player_idle: 20, dj_banter: 20, durian_smell: 60, boss_radio: 45, boss_late: 40, boss_speeding: 20, boss_praise: 30, erp: 15, rain_start: 6 };
 /** These people shout over anything. */
 const URGENT = /^(crash|missed_bus|pavement)/;
+/** Small talk with a punch line: not again within a quarter of an hour. */
+const JOKE = /^(student_chat|nsf_tired|office_rush|tourist_|uncle_philosophy|seat_aunty|red_light)/;
 /** Shouted the moment it happens, also over the next stop. */
 const NOW = /^(hard_brake|sharp_turn)/;
 
@@ -135,7 +137,7 @@ export function createVoices(events: EventBus, ctx: AudioContext, out: AudioNode
       if (!all.length) return null;
       // least recently used half, then chance
       const old = all.slice().sort((a, b) => (lastUsed.get(a.id) ?? 0) - (lastUsed.get(b.id) ?? 0));
-      const never = old.filter((l) => !lastUsed.has(l.id)), rest = sit.startsWith('boss_') && sit !== 'boss_radio' ? old : old.filter((l) => t - (saidAt.get(l.id) ?? -1e9) > 240); // a joke is not funny twice in a row; better nobody says anything
+      const never = old.filter((l) => !lastUsed.has(l.id)), rest = sit.startsWith('boss_') && sit !== 'boss_radio' ? old : old.filter((l) => t - (saidAt.get(l.id) ?? -1e9) > (JOKE.test(sit) ? 900 : 240)); // a joke is not funny twice in a row; better nobody says anything
       const from = never.length ? never : rest.slice(0, Math.ceil(old.length / 2)); if (!from.length) return null;
       const line = from[Math.floor(Math.random() * from.length)];
       lastUsed.set(line.id, ++uses); saidAt.set(line.id, t);

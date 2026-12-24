@@ -8,7 +8,7 @@ export function createFlow(g: Game): Flow {
   const W = g.world, o = { x: 0, y: 0, z: 0, heading: 0 }; let stood = 0, held = 0, green = 0, lookT = 0, junc = -1, node = -1, way = 0;
   /** The next junction with lights, straight on from here. */
   function ahead(): number {
-    const b = g.bus, n = W.nearestEdge(b.x, b.z, 14, b.heading); if (!n) return -1; let e = n.edge, dir: 1 | -1 = Math.cos(n.heading - b.heading) < 0 ? -1 : 1, left = dir === 1 ? e.len - n.s : n.s;
+    const b = g.bus, n = W.nearestEdge(b.x, b.z, 14, b.heading, b.y); if (!n) return -1; let e = n.edge, dir: 1 | -1 = Math.cos(n.heading - b.heading) < 0 ? -1 : 1, left = dir === 1 ? e.len - n.s : n.s;
     for (let k = 0; k < 6 && left < SIGHT; k++) {
       const at = dir === 1 ? e.b : e.a, line = dir === 1 ? e.sb : e.sa; if (line >= 0 && W.nodes[at].junc >= 0) { W.lanePoint(e, dir === 1 ? e.len - line : line, 0, dir, o); node = at; way = o.heading; return W.nodes[at].junc; } // the heading at the stop line decides which lamp is ours: roads bend before a crossing
       W.lanePoint(e, dir === 1 ? Math.max(0, e.len - 1) : Math.min(1, e.len), 0, dir, o); const h = o.heading; if (W.nodes[at].junc >= 0) return -1;

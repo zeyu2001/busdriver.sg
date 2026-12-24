@@ -74,7 +74,10 @@ export interface World {
   /** Height of the driveable/walkable top at x,z. refY picks between a flyover and the road beneath it. */
   groundY(x: number, z: number, refY?: number): number;
   surface(x: number, z: number, refY?: number): Surface;
-  nearestEdge(x: number, z: number, maxDist?: number, heading?: number): NearestEdge | null;
+  /** With y: only roads at about that height, not the viaduct overhead. */
+  nearestEdge(x: number, z: number, maxDist?: number, heading?: number, y?: number): NearestEdge | null;
+  /** The lowest raised road over y at this place (its surface), or Infinity. */
+  roofY(x: number, z: number, y: number): number;
   /** Point + heading at distance s along an edge. lane 0 = kerb-side (left) lane, dir 1 = a->b. */
   lanePoint(edge: RoadEdge, s: number, lane: number, dir: 1 | -1, out: { x: number; y: number; z: number; heading: number }): void;
   /** Push a circle out of solid things. Returns true if it touched something and writes the push into out. */

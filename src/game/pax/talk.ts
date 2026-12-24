@@ -24,7 +24,7 @@ export function createTalk(g: Game, onTurn: () => void): Talk {
       if ((chat -= dt) > 0 || (v < 2 && stood < 3) || g.time - heard < 5 || g.time - last < GAP) return; chat = 11 + g.random() * 9; opts.length = 0; if (stood > 3 && g.random() < 0.6 && talk.say('red_light', on)) return;
       let st = 0, nsf = 0, off = 0, to = 0, wise = 0, old = 0; for (const p of on) { if (p.card === 'student') st++; else if (p.kind === 'nsf') nsf++; else if (p.kind === 'tourist') to++; else if (p.kind[0] === 'o') off++; if (p.kind === 'uncle' || p.kind === 'pakcik' || p.kind === 'anneh') wise++; if (p.card === 'senior' && p.seat < 0) old++; }
       if (full > 0.85) opts.push('full_bus', 'full_bus'); if (packed) opts.push('move_in', 'move_in'); if (st > 1) opts.push('student_chat', 'student_chat'); if (nsf) opts.push('nsf_tired'); if (off > 1) opts.push('office_rush'); if (to) opts.push('tourist_lost', 'tourist_wow'); if (wise) opts.push('uncle_philosophy'); if (old || (st && on.length > 20)) opts.push('seat_aunty');
-      if (opts.length) talk.say(opts[Math.floor(g.random() * opts.length)], on);
+      for (let k = 0; k < 4 && opts.length; k++) if (talk.say(opts.splice(Math.floor(g.random() * opts.length), 1)[0], on)) return; // the first subject somebody still has something new to say about
     },
     reset() { last = heard = -99; chat = 9; stood = 0; calm = turn = 0; },
   };

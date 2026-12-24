@@ -51,7 +51,7 @@ export function createFacts(g: Game): Facts & { tick(dt: number): void; begin(fi
   function finished() { for (const k in g.save.routes) if (g.save.routes[k].stars > 0) return true; return false; }
   /** The dearer looks: road, lights, what is in front. */
   function around(dt: number) {
-    const b = g.bus, v = f.v, nose = b.spec.wheelbase / 2 + b.spec.frontOverhang, e = w.nearestEdge(b.x, b.z, 12, b.heading); f.red = Infinity; f.busLane = false; f.wild = e ? 0 : f.wild + dt;
+    const b = g.bus, v = f.v, nose = b.spec.wheelbase / 2 + b.spec.frontOverhang, e = w.nearestEdge(b.x, b.z, 12, b.heading, b.y); f.red = Infinity; f.busLane = false; f.wild = e ? 0 : f.wild + dt;
     if (e) {
       const back = Math.cos(e.heading - b.heading) < 0, d = back ? -1 : 1, line = back ? e.edge.sa : e.edge.sb; f.busLane = e.edge.busLane && !back && e.side > e.edge.width / 2 - 4.6;
       if (line >= 0) { const m = (back ? e.s - line : e.edge.len - line - e.s) - nose; if (m > -2 && w.signalState(back ? e.edge.a : e.edge.b, d === 1 ? e.heading : e.heading + Math.PI) !== 'green') f.red = Math.max(0, m); }

@@ -76,7 +76,7 @@ export function createLaw(g: Game): Law {
   /** Does this stop line speak to us? On the route: only the lines of its own streets. Elsewhere: the line of the street we are on (side roads and slip roads have lines close by). */
   function ours(l: Line, x: number, z: number) {
     const r = g.shift.route; if (r && g.shift.off < 6) { if (waysOf !== r.id) { waysOf = r.id; ways = new Set(r.pathEdges.map((id, i) => id * 2 + (r.pathDirs[i] === 1 ? 0 : 1))); } return ways!.has(l.way); }
-    return g.world.nearestEdge(x - l.s * 2.5, z - l.c * 2.5, 16, g.bus.heading)?.edge.id === l.way >> 1;
+    return g.world.nearestEdge(x - l.s * 2.5, z - l.c * 2.5, 16, g.bus.heading, g.bus.y)?.edge.id === l.way >> 1;
   }
   /** Red lights: the front axle passes a stop line while it is red. It counts once the bus is really through, so a late stop on the line is forgiven. */
   function lights(dt: number) {
@@ -91,9 +91,9 @@ export function createLaw(g: Game): Law {
 
   /** Speed limit, side of the road and pavement: a look four times a second. */
   function lane(dt: number) {
-    const b = g.bus, v = b.speed, e = g.world.nearestEdge(b.x, b.z, 16, b.heading), S = g.shift, onLine = !!S.route && S.off < 2.2;
+    const b = g.bus, v = b.speed, e = g.world.nearestEdge(b.x, b.z, 16, b.heading, b.y), S = g.shift, onLine = !!S.route && S.off < 2.2;
     const E = e && Math.abs(e.y - b.y) < 3 ? e : null; over = E && Math.abs(v) * 3.6 > E.edge.speed + 25 ? over + dt : Math.max(0, over - dt * 2); if (over >= 3) { over = 0; offend('speeding'); }
-    let bad = false; const W = Math.abs(v) > 1.5 && !onLine ? g.world.nearestEdge(b.x, b.z, 12) : null, road = !!W && Math.abs(W.y - b.y) < 3; // the street under the wheels, whichever way it runs: with a heading the search skips one-way streets the other way
+    let bad = false; const W = Math.abs(v) > 1.5 && !onLine ? g.world.nearestEdge(b.x, b.z, 12, undefined, b.y) : null, road = !!W && Math.abs(W.y - b.y) < 3; // the street under the wheels, whichever way it runs: with a heading the search skips one-way streets the other way
     if (road && v > 3) { // the kerb-side share of the road belongs to each direction; the middle is where they meet
       const k = W!.edge, a = Math.cos(b.heading - W!.heading), mid = k.width / 2 - 0.35 - ((k.width - 0.7) / (k.lanesF + k.lanesB)) * k.lanesF; if (W!.dist < k.width / 2 && W!.s > k.ma + 3 && W!.s < k.len - k.mb - 3) bad = a > 0.8 ? k.lanesB > 0 && W!.side < mid - 1 : a < -0.8 ? !k.lanesB || W!.side > mid + 1 : false;
     }

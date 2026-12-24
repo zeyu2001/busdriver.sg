@@ -85,7 +85,7 @@ export const marshal: Act = {
   start(t) {
     const { g, road, cast, sound } = t, W = g.world, b = g.bus; let node = -1, sx = 0, sz = 0, sh = 0;
     const T = road.track, here = road.here(); if (T && here >= 0) { for (const l of T.lights) { const d = l.s - here; if (d > 55 && d < 130) { T.at(l.s, pt); node = l.node; sx = pt.x; sz = pt.z; sh = l.heading; break; } } }
-    else { const n = W.nearestEdge(b.x, b.z, 14, b.heading); if (n) { const dir = Math.cos(n.heading - b.heading) > 0 ? 1 : -1, back = dir === 1 ? n.edge.sb : n.edge.sa, left = (dir === 1 ? n.edge.len - n.s : n.s) - back; if (back >= 0 && left > 55 && left < 140) { W.lanePoint(n.edge, dir === 1 ? n.edge.len - back : back, 0, dir, pt); node = dir === 1 ? n.edge.b : n.edge.a; sx = pt.x; sz = pt.z; sh = pt.heading; } } } if (node < 0 || !W.nodes[node].signal) return null;
+    else { const n = W.nearestEdge(b.x, b.z, 14, b.heading, b.y); if (n) { const dir = Math.cos(n.heading - b.heading) > 0 ? 1 : -1, back = dir === 1 ? n.edge.sb : n.edge.sa, left = (dir === 1 ? n.edge.len - n.s : n.s) - back; if (back >= 0 && left > 55 && left < 140) { W.lanePoint(n.edge, dir === 1 ? n.edge.len - back : back, 0, dir, pt); node = dir === 1 ? n.edge.b : n.edge.a; sx = pt.x; sz = pt.z; sh = pt.heading; } } } if (node < 0 || !W.nodes[node].signal) return null;
     road.found.x = sx; road.found.z = sz; let phase: 'stop' | 'go' | 'off' = 'stop', time = 0, held = 0, told = false, whis = 0, ran = false; const real = W.signalState, junction = W.nodes[node].junc;
     // while the lamps are out the marshal is the signal, for everybody
     // while he changes sides there is an amber and a moment of red for all, as with lamps: a car caught halfway would stop there and everybody would yield to it for ever

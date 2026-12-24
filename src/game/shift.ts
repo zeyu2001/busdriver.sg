@@ -184,7 +184,7 @@ export function createShift(g: Game): Shift {
   const on = () => phase === 'drive' || phase === 'serve', E = g.events;
   E.on('score', (e) => { if (on()) self.score = Math.max(0, self.score + e.points); });
   E.on('complaint', (e) => { if (on() && e.delta > 0) tally.grief += e.delta; });
-  E.on('offence', (e) => { if (!on()) return; if (e.kind === 'redlight') tally.reds++; if (e.kind === 'pavement') tally.pavement = g.world.nearestEdge(g.bus.x, g.bus.z, 60)?.edge.name || here(); if (e.kind === 'knockperson') tally.people++; });
+  E.on('offence', (e) => { if (!on()) return; if (e.kind === 'redlight') tally.reds++; if (e.kind === 'pavement') tally.pavement = g.world.nearestEdge(g.bus.x, g.bus.z, 60, undefined, g.bus.y)?.edge.name || here(); if (e.kind === 'knockperson') tally.people++; });
   E.on('bus:bump', (e) => {
     if (!on()) return; touchT = 1.5; close.clear(); if (e.what === 'car' && e.speed > 1.5) tally.cars++; if (e.what === 'building' && e.speed > 1.5) tally.walls++; if (e.what === 'prop') tally.props++;
     spill(e.what === 'kerb' ? 0.02 + 0.006 * e.speed : e.what === 'prop' ? 0.03 : 0.04 + 0.016 * Math.min(10, e.speed));

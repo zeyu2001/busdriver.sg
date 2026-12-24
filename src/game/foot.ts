@@ -86,7 +86,7 @@ export function createFoot(g: Game): FootMore {
 
   // On a shift getting off is only offered when it makes sense: after boarding, or after standing a while for no reason.
   const atStop = () => g.world.stops.some((s) => Math.abs(s.bx - bus.x) < 12 && Math.abs(s.bz - bus.z) < 12);
-  const atLight = () => { const e = g.world.nearestEdge(bus.x, bus.z, 12, bus.heading); if (!e) return false; const on = Math.cos(e.heading - bus.heading) > 0, line = on ? e.edge.sb : e.edge.sa; if (line < 0) return false; const left = (on ? e.edge.len - e.s : e.s) - line; return left > -3 && left < 60 && g.world.signalState(on ? e.edge.b : e.edge.a, on ? e.heading : e.heading + Math.PI) !== 'green'; };
+  const atLight = () => { const e = g.world.nearestEdge(bus.x, bus.z, 12, bus.heading, bus.y); if (!e) return false; const on = Math.cos(e.heading - bus.heading) > 0, line = on ? e.edge.sb : e.edge.sa; if (line < 0) return false; const left = (on ? e.edge.len - e.s : e.s) - line; return left > -3 && left < 60 && g.world.signalState(on ? e.edge.b : e.edge.a, on ? e.heading : e.heading + Math.PI) !== 'green'; };
   const behindCar = () => { const nose = bus.spec.wheelbase / 2 + bus.spec.frontOverhang; return g.traffic.cars.some((c) => { bus.toLocal(c.x, c.z, loc); return Math.abs(loc.x) < 2.2 && loc.z > 0 && loc.z < nose + 12; }); };
   let moved: typeof g.shift.route = null;
   function driving(dt: number) {

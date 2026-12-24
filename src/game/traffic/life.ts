@@ -45,7 +45,7 @@ export function createLife(S: Sim, mind: Mind, mover: Mover): Life {
   const seen = (x: number, y: number, z: number) => { const cam = g.camera, d = Math.hypot(cam.position.x - x, cam.position.z - z); if (d > reach) return false; box.center.set(x, y + 1.5, z); box.radius = 7; if (!fr.intersectsSphere(box)) return false; return cam.position.y > 25 || g.world.clear(cam.position.x, cam.position.z, x, z); };
 
   const refill = () => { // streets near the player, the ones he can see first
-    const x = g.px, z = g.pz, here = g.world.nearestEdge(x, z, 40)?.edge.name; net.around(x, z, reach + 25, near); pool.length = 0; sum = 0; want = 0; const f = dayFactor(S.hour);
+    const x = g.px, z = g.pz, here = g.world.nearestEdge(x, z, 40, undefined, g.bus.y)?.edge.name; net.around(x, z, reach + 25, near); pool.length = 0; sum = 0; want = 0; const f = dayFactor(S.hour);
     for (const i of near) { const e = E[i]; for (const d of [1, -1] as const) { const n = net.lanes(i, d); if (!n || net.dead(i, d)) continue; const m = (e.len * n) / SPACE[e.cls]; want += m * f; const k = Math.floor(e.pts.length / 6) * 3, D = Math.hypot(e.pts[k] - x, e.pts[k + 2] - z), w = m * (e.name && e.name === here ? 3.5 : 1) * (D < 120 ? 1.5 : 1); sum += w; pool.push({ e: i, d, w }); } }
   };
   function spawnOne(anywhere: boolean): boolean {

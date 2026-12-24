@@ -34,7 +34,7 @@ export function createPolice(S: Sim, mind: Mind, mover: Mover, life: Life): Poli
     distance() { let d = Infinity; for (const c of S.sirens) d = Math.min(d, Math.hypot(c.x - g.px, c.z - g.pz)); return d; },
     update(dt) {
       if (!P.on) { for (const c of S.sirens) { c.h.siren = false; c.pace = 0.95; c.acc = 1.8; c.brk = 2.3; c.gapT = 1.2; c.mate = 0; if (c.doing === 'free') { c.doing = 'turn'; c.stuck = 0; c.back = 1; } } return; }
-      callT -= dt; if ((wayT -= dt) <= 0) { wayT = 0.8; const e = W.nearestEdge(g.px, g.pz, 30, g.bus.heading); if (e) net.towards(e.edge.id, e.edge.lanesB && (!e.edge.lanesF || Math.cos(e.heading - g.bus.heading) < 0) ? -1 : 1, 900, S.toBus); }
+      callT -= dt; if ((wayT -= dt) <= 0) { wayT = 0.8; const e = W.nearestEdge(g.px, g.pz, 30, g.bus.heading, g.bus.y); if (e) net.towards(e.edge.id, e.edge.lanesB && (!e.edge.lanesF || Math.cos(e.heading - g.bus.heading) < 0) ? -1 : 1, 900, S.toBus); }
       const lead = S.sirens.find((c) => c.doing === 'free' && !c.mate) ?? S.sirens.find((c) => c.doing === 'free') ?? S.sirens[0];
       for (const c of S.sirens) { c.mate = c === lead ? 0 : 1; g.audio?.hum('siren' + c.mate, 'siren', c.x, c.y + 1.5, c.z); const d = Math.hypot(c.x - g.px, c.z - g.pz);
         if (d > life.reach + 60 && !life.seen(c.x, c.y, c.z)) { S.remove(c); break; }

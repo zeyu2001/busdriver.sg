@@ -83,7 +83,7 @@ export class Road {
     const g = this.g, min = w.min ?? 75, max = w.max ?? 120, T = this.track, W = g.world, s0 = this.here(), nose = g.bus.spec.wheelbase / 2 + g.bus.spec.frontOverhang;
     // not behind the next traffic light, unless the bus is nearly there: a red light in between spoils every joke
     if (T && s0 >= 0) { let far = max; for (const l of T.lights) { const d = l.s - s0 - nose; if (d > 35 && d < max) far = Math.min(far, d - 8); } for (let d = min; d <= far; d += 7) { const s = s0 + nose + d; if (s > T.length - 30) return null; T.at(s, this.q); const e = W.nearestEdge(this.q.x, this.q.z, 14, this.q.heading); if (!e) continue; const dir = Math.cos(e.heading - this.q.heading) > 0 ? 1 : -1, r = this.spot(e.edge, e.s, dir, d, w); if (r) return r; } return null; }
-    const b = g.bus, n = W.nearestEdge(b.x, b.z, 14, b.heading); if (!n) return null; let edge = n.edge, dir: 1 | -1 = Math.cos(n.heading - b.heading) > 0 ? 1 : -1, s = n.s, gone = 0; if (dir === -1 && !edge.lanesB) return null;
+    const b = g.bus, n = W.nearestEdge(b.x, b.z, 14, b.heading, b.y); if (!n) return null; let edge = n.edge, dir: 1 | -1 = Math.cos(n.heading - b.heading) > 0 ? 1 : -1, s = n.s, gone = 0; if (dir === -1 && !edge.lanesB) return null;
     for (let hop = 0; hop < 7; hop++) {
       const left = dir === 1 ? edge.len - s : s; for (let d = Math.max(0, min + nose - gone); d < left && gone + d <= max + nose; d += 7) { const r = this.spot(edge, s + dir * d, dir, gone + d - nose, w); if (r) return r; }
       gone += left; if (gone > max + nose) return null; const node = dir === 1 ? edge.b : edge.a; W.lanePoint(edge, dir === 1 ? edge.len : 0, 0, dir, this.q); let best = 0.8, next: RoadEdge | null = null, nd: 1 | -1 = 1;
