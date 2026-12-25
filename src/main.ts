@@ -184,6 +184,6 @@ async function boot() {
   if (!direct) home(); else if (params.has('free')) await begin(null, false); else if (params.has('route')) await begin(world.routes.find((r) => r.id === params.get('route')) ?? r0, false); else home();
   if (params.get('view') === 'cockpit') g.view = 'cockpit';
   if (import.meta.env.DEV) { robot = (await import('./dev/robot')).createRobot(g, step, begin as never); Object.assign(window, { robot, __loop: loop, __flow: flow }); if (params.has('robot')) void robot.start(params.get('robot') || r0.id); }
-  renderer.setAnimationLoop(loop); Object.assign(window, { __ready: true, step, setMode, begin, home, intro });
+  try { sessionStorage.removeItem('again'); } catch { /* blocked */ } renderer.setAnimationLoop(loop); Object.assign(window, { __ready: true, step, setMode, begin, home, intro });
 }
 boot().catch((e) => { console.error('boot failed', e); const d = document.createElement('p'); d.style.cssText = 'position:fixed;inset:auto 0 12% 0;text-align:center;color:#fff;font:16px system-ui;padding:0 24px;z-index:99'; d.textContent = 'The bus could not start: ' + (e instanceof Error ? e.message : e) + '. Try another browser, or reload.'; document.body.append(d); });

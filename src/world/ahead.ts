@@ -24,4 +24,4 @@ function guessTier(): Tier {
   if (mobile) return 'low'; if (/swiftshader|llvmpipe|software|basic render/.test(name)) return 'low'; if (/intel/.test(name) && !/arc/.test(name)) return cores >= 8 ? 'mid' : 'low'; if (cores < 6) return 'mid'; return 'high';
 }
 export const tier = guessTier(); known(tier);
-void import('../main').then(started);
+void import('../main').then(started, (e) => { if (e instanceof TypeError && /module/i.test(e.message)) (window as unknown as { again?: () => void }).again?.(); /* index.html: the file was not there, not a mistake inside it */ throw e; });
