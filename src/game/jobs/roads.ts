@@ -32,7 +32,7 @@ export function createRoads(g: Game) {
   const fits = W.stops.filter((s) => { const e = E[s.edge]; return live[wayOf(s.edge, s.dir)] && !e.bridge && e.cls > 0 && e.cls < 6 && Math.abs(s.y) < 0.6; });
 
   // The search: metres to the start of every way in reach, and from which way it was entered
-  const dist = new Float32Array(N), cost = new Float32Array(N), from = new Int32Array(N), seen = new Int32Array(N); let run = 0, start: At = { way: 0, along: 0 }; const heap: number[] = [];
+  const dist = new Float32Array(N), cost = new Float32Array(N), from = new Int32Array(N), seen = new Int32Array(N), scrapes = new Uint8Array(N) /* corners on the way that a bus hardly gets round */; let run = 0, start: At = { way: 0, along: 0 }; const heap: number[] = [];
   const push = (w: number) => { let i = heap.push(w) - 1; while (i > 0) { const p = (i - 1) >> 1; if (cost[heap[p]] <= cost[heap[i]]) break; const t = heap[p]; heap[p] = heap[i]; heap[i] = t; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; let i = 0; for (;;) { let k = i * 2 + 1; if (k >= heap.length) break; if (k + 1 < heap.length && cost[heap[k + 1]] < cost[heap[k]]) k++; if (cost[heap[i]] <= cost[heap[k]]) break; const t = heap[k]; heap[k] = heap[i]; heap[i] = t; i = k; } } return top; };
   const straight = (a: At) => a.way === start.way && a.along > start.along, metres = (a: At) => (straight(a) ? a.along - start.along : seen[a.way] === run ? dist[a.way] + a.along : -1);
@@ -47,12 +47,12 @@ export function createRoads(g: Game) {
     /** Metres by road from the start of the last search, -1 = not found. */ metres,
     /** Look at every street within so many metres of a. Small streets count longer: a bus takes the big one if it can. */
     search(a: At, max: number) {
-      run++; start = a; heap.length = 0; const go = (w: number, d: number, c: number, f: number) => { if (seen[w] === run && cost[w] <= c) return; seen[w] = run; dist[w] = d; cost[w] = c; from[w] = f; push(w); };
-      const leave = (w: number, d: number, c: number) => { if (d > max) return; for (const k of next[w]) if (live[k]) { const t = Math.abs(wrap(into[k] - away[w])), cls = E[k >> 1].cls, tight = t > 0.8 && Math.min(E[k >> 1].width, E[w >> 1].width) < 6; go(k, d, c + (t > 0.6 ? 15 : 0) + (tight ? 160 : 0) /* a bus scrapes the wall there: only when there is no other way */ + E[k >> 1].len * (cls === 5 ? 0.6 : cls === 4 ? 0.1 : 0), w); } };
+      run++; start = a; heap.length = 0; const go = (w: number, d: number, c: number, f: number, tight: boolean) => { if (seen[w] === run && cost[w] <= c) return; seen[w] = run; dist[w] = d; cost[w] = c; from[w] = f; scrapes[w] = (f === a.way ? 0 : scrapes[f]) + (tight ? 1 : 0); push(w); };
+      const leave = (w: number, d: number, c: number) => { if (d > max) return; for (const k of next[w]) if (live[k]) { const t = Math.abs(wrap(into[k] - away[w])), cls = E[k >> 1].cls, tight = t > 0.8 && Math.min(E[k >> 1].width, E[w >> 1].width) < 6; go(k, d, c + (t > 0.6 ? 15 : 0) + (tight ? 160 : 0) /* a bus scrapes the wall there: only when there is no other way */ + E[k >> 1].len * (cls === 5 ? 0.6 : cls === 4 ? 0.1 : 0), w, tight); } };
       const e0 = E[a.way >> 1].len - a.along; leave(a.way, e0, e0); const done = new Set<number>(); while (heap.length) { const w = pop(); if (done.has(w)) continue; done.add(w); const L = E[w >> 1].len; leave(w, dist[w] + L, cost[w] + L); }
     },
-    /** Bus stops of the last search, min to max metres away. */
-    stands(min: number, max: number): Stand[] { const l: Stand[] = []; for (const s of fits) { const d = metres(at(s)); if (d >= min && d <= max) l.push({ stop: s, d, view: beside.get(s) ?? null }); } return l; },
+    /** Bus stops of the last search, min to max metres away, that a bus reaches without scraping round a corner. */
+    stands(min: number, max: number): Stand[] { const l: Stand[] = []; for (const s of fits) { const p = at(s), d = metres(p); if (d >= min && d <= max && (straight(p) || !scrapes[p.way])) l.push({ stop: s, d, view: beside.get(s) ?? null }); } return l; },
     /** Famous places and hawker centres along the streets of the last search, each once, by the shortest way. */
     sights(min: number, max: number): Sight[] { const l = new Map<string, Sight>(); for (const s of sights) { const d = metres(s); if (d < min || d > max) continue; const o = l.get(s.place.name); if (!o || d < o.d) l.set(s.place.name, { ...s, d }); } return [...l.values()]; },
     /** How much of the way to b has two lanes or more, 0..1: room to overtake. */
