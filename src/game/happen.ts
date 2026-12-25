@@ -5,6 +5,7 @@ import type { Game, Happen } from './api';
 import { animals } from './happen/animals';
 import { createClock, peak } from './happen/clock';
 import { createCrash } from './happen/crash';
+import { fun } from './happen/fun';
 import { createFx } from './happen/fx';
 import { Cast, Road, riders, tell, type Act, type Show, type Tools } from './happen/kit';
 import { createModels } from './happen/models';
@@ -12,9 +13,10 @@ import { party } from './happen/party';
 import { people } from './happen/people';
 import { roads } from './happen/road';
 import { createSounds } from './happen/sound';
+import { street } from './happen/street';
 
-const ACTS: Act[] = [...animals, ...roads, ...people, ...party], VIEWS = ACTS.filter((a) => a.scenic), FIRST = 34, GAP = [30, 65] as const, LONGEST = 150, AWAY = 190 /* metres: the bus went another way */;
-/** All that somebody meets while still learning where the brake is. */ const EASY = new Set(['otters', 'mynahs', 'icecream', 'directions', 'cat', 'durian', 'tourist']);
+const ACTS: Act[] = [...animals, ...roads, ...people, ...party, ...street, ...fun], VIEWS = ACTS.filter((a) => a.scenic), FIRST = 34, GAP = [30, 65] as const, LONGEST = 150, AWAY = 190 /* metres: the bus went another way */;
+/** All that somebody meets while still learning where the brake is. */ const EASY = new Set(['otters', 'mynahs', 'icecream', 'directions', 'cat', 'durian', 'tourist', 'lizard']);
 interface Live { id: string; show: Show; cast: Cast; age: number; over: number; /** Seconds the bus, or the queue it is in, has stood behind this. */ held: number }
 /** Waiting is funny for some seconds only: then the surprise hurries, then the lane is open, whatever happens. The horn is worth a few seconds. */ const HURRY = 5.5, OPEN = 9.5, HORN = 3;
 
@@ -35,7 +37,7 @@ export function createHappen(g: Game): HappenPlus {
   }
   /** One step of a running surprise. A broken one is taken away, it must not take the game with it. */
   function run(l: Live, dt: number, rest: boolean): boolean {
-    t.cast = l.cast; if (l.cast.blocks()) l.held += t.toot && t.stood > 0 ? HORN : dt; else l.held = Math.max(0, l.held - dt * 0.3); t.hurry = l.held > HURRY; if (l.held > OPEN) l.cast.yield();
+    t.cast = l.cast; if (l.cast.blocks()) l.held += t.toot && t.stood > 0 ? l.show.horn ?? HORN : dt; else l.held = Math.max(0, l.held - dt * 0.3); t.hurry = l.held > HURRY; if (l.held > OPEN) l.cast.yield();
     try { l.cast.step(dt); return rest ? (l.show.rest?.(dt), false) : l.show.step(dt); } catch (e) { console.error('happen', l.id, e); return true; }
   }
   /** Pick by weight among what fits this place, hour and weather. */

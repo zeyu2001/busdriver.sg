@@ -145,7 +145,7 @@ const addQ = (p: Float32Array, i: number, x: number, y: number, z: number) => se
 
 /** Fill T with the pose wanted right now. */
 function target(m: Mind): Float32Array {
-  const p = T, k = m.sk, u = k.u, r = m.r, t = m.t, c = m.clock, a = m.anim, sit = a === 'sit', down = a === 'fall' || a === 'getup';
+  const p = T, k = m.sk, u = k.u, r = m.r, t = m.t, c = m.clock, a = m.anim, sit = a === 'sit' || a === 'peek' || a === 'ride' || a === 'thumb', down = a === 'fall' || a === 'getup' || a === 'pushup' || a === 'lace';
   // legs: a standing pose and a walking pose, mixed by how fast the person goes
   const sh = a === 'dance' || a === 'flag' || a === 'hold' || a === 'tap' ? 0 : clamp(sin(c * 0.42 + r[2] * 6) * 1.9, -1, 1) * (0.55 + 0.45 * r[4]);
   stand(p, m, sh, sin(c * 1.7 + r[5] * 6));
@@ -187,6 +187,14 @@ function target(m: Mind): Float32Array {
     }
     case 'dance': dance(p, m, c); break;
     case 'sit': sitting(p, m, c); break;
+    case 'peek': sitting(p, m, c); addQ(p, QH, -0.3, 0, 0); break;
+    case 'ride': case 'thumb': { // left hand on the bar, the right one is for the public
+      sitting(p, m, c); reach(p, m, 0, still(p, k, 0.17, 0.78 / m.scale, 0.42), [0.9, -0.7, -0.2], [0, -1, 0.1], [-0.2, 0, 1], 1.1); const f = sin(c * 3.1) * 0.9;
+      if (a === 'ride') reach(p, m, 1, [-(k.shX + 0.14 * u), k.shY + 0.24 * u, 0.12 * u], [-1, -0.5, 0], [sin(f), 0.05, cos(f)], [-0.08, 1, 0.05], 0.12); else reach(p, m, 1, [-(k.shX + 0.24 * u), k.shY + 0.17 * u, 0.1 * u], [-0.5, -1, 0], [0, 0, 1], [-1, 0.1, 0.1], 1.5); addQ(p, QH, 0, -0.12, 0.04 * f); break;
+    }
+    case 'lift': addQ(p, QC, -0.06, 0, 0); for (const s of [0, 1]) { const g = s ? -1 : 1; reach(p, m, s, [g * 0.2 * u, k.hipY + 0.1 * u, 0.34 * u], [g * 0.8, -0.3, -1], [0, 1, 0.1], [-g * 0.15, 0.05, 1], 0.9); } break;
+    case 'pushup': plank(p, m, c); break;
+    case 'lace': knot(p, m, c); break;
     case 'fall': fallen(p, m, t); break;
     case 'getup': rise(p, m, t); break;
   }
@@ -194,8 +202,9 @@ function target(m: Mind): Float32Array {
   if (m.brolly > 0 && !down) { const s = umbrellaR ? 1 : 0, g = s ? -1 : 1; ALT.set(p); reach(ALT, m, s, [g * 0.12 * u, k.shY - 0.2 * u, 0.2 * u], [g * 0.7, -1, -0.2], [-g, 0, -0.1], [-g * 0.15, 0.12, 1], 1.35); mixArm(p, ALT, s, ss(0, 1, m.brolly)); }
   return p;
 }
+/** Both hands are taken: whatever this person carries is put away meanwhile. */ export const BUSY = new Set<string>(['pushup', 'lace', 'lift', 'ride', 'thumb'] satisfies PedAnim[]);
 function carrying(p: Float32Array, m: Mind) {
-  const k = m.sk, u = k.u, a = m.anim, busy = m.brolly > 0.5; if (a === 'fall' || a === 'getup' || a === 'dance') return;
+  const k = m.sk, u = k.u, a = m.anim, busy = m.brolly > 0.5; if (a === 'fall' || a === 'getup' || a === 'dance' || a === 'peek' || BUSY.has(a)) return;
   switch (m.carry) {
     case 'drink': case 'plastic': case 'tote': case 'bottle': { if (busy || (m.st.idle === 'drink' && m.mv < 0.3 && a === 'idle')) return; if (a === 'sit') { reach(p, m, 0, [0.13 * u, k.hipY + 0.1 * u, 0.26 * u], [1, 0, -0.3], [-1, 0, 0], [0, -0.3, 1], 1.3); return; } const sw = m.mv * 0.2 * cos(m.phase * TAU); armFK(p, 0, 0.02 - sw, 0.17 + m.st.out * 1.4, 0.16 + 0.35 * m.run, 0.15, 0, 1.35); break; }
     case 'news': if (a === 'sit') return; reach(p, m, 0, [(k.shX + 0.0) * m.g, k.elbY + 0.02 * u, 0.24 * u], [0.6, -1, -0.4], [-1, 0.1, 0], [-0.2, 0.05, 1], 0.8); break;
@@ -217,8 +226,21 @@ function sitting(p: Float32Array, m: Mind, c: number) {
   p[0] = 0; p[1] = seat - k.hipY; p[2] = -0.02; set(p, QR, eul(-0.12, 0, 0)); set(p, QC, eul(0.13 + lean + m.st.lean, 0, 0));
   const dang = k.kneeY < 0.42 ? 0.1 : 0; // short legs dangle and swing
   for (const s of [0, 1]) { const g = s ? -1 : 1, sw = dang ? 0.25 * sin(c * 3 + s * PI) : 0; if (dang) leg(p, s, g * 0.075 * u, seat - 0.09 * u - (k.kneeY - k.ankY) * cos(sw), kn * 0.92 + 0.1 * sw, sw * 0.5, g * 0.1, 0, g * 0.1, 0.8, 1); else foot(p, k, s, g * (k.skirt ? 0.062 * u : k.hipX + 0.02 + m.st.wide), 0, kn + 0.02, 0, k.skirt ? 0.03 : 0.12, 0, k.skirt ? 0 : 0.1); p[LG + s * 9 + 7] = 0.9; }
-  if (m.carry === 'news') { const f = sin(c * 0.6) * 0.01; for (const s of [0, 1]) { const g = s ? -1 : 1; reach(p, m, s, [g * 0.245 * u, k.shY - (0.2 + f) * u, 0.3 * u], [g, -1, -0.2], [-g * 0.8, 0, -0.4], [-g * 0.1, 0.5, 0.85], 1.0); } addQ(p, QH, 0.22, 0.12 * sin(c * 0.5), 0); }
+  if (m.carry === 'news' && m.anim === 'peek') for (const s of [0, 1]) { const g = s ? -1 : 1; reach(p, m, s, [g * 0.245 * u, k.elbY + 0.01 * u, 0.34 * u], [g, -1, -0.2], [-g * 0.6, 0.6, 0], [-g * 0.1, 0.1, 1], 1.0); }
+  else if (m.carry === 'news') { const f = sin(c * 0.6) * 0.01; for (const s of [0, 1]) { const g = s ? -1 : 1; reach(p, m, s, [g * 0.245 * u, k.shY - (0.2 + f) * u, 0.3 * u], [g, -1, -0.2], [-g * 0.8, 0, -0.4], [-g * 0.1, 0.5, 0.85], 1.0); } addQ(p, QH, 0.22, 0.12 * sin(c * 0.5), 0); }
   else for (const s of [0, 1]) { const g = s ? -1 : 1; reach(p, m, s, [g * 0.105 * u, k.hipY + 0.105 * u, 0.27 * u], [g, 0, -0.5], [0, -1, 0], [-g * 0.2, -0.12, 1], 0.2); }
+}
+/** Push-ups: toes and hands stay where they are, the body between them straight as a plank. A little out of time with the next man, and slower at the top. */
+function plank(p: Float32Array, m: Mind, c: number) {
+  const k = m.sk, u = k.u, up = ss(-0.9, 0.7, sin(c * 4.2 + m.r[2] * 1.3)), ya = 0.13 * u, za = -0.8 * u, L = k.shY - k.ankY, hip = k.hipY - k.ankY, at = (h: number) => Math.asin((h * u - ya) / L), a = lerp(at(0.21), at(0.56), up), zh = za + L * cos(at(0.5)) + 0.02 * u;
+  p[0] = 0; p[1] = ya + hip * sin(a) - k.hipY; p[2] = za + hip * cos(a); set(p, QR, eul(PI / 2 - a, 0, 0)); set(p, QC, eul(-0.03, 0, 0)); set(p, QH, eul(-0.62 + 0.25 * up, 0.08 * sin(c * 1.3), 0));
+  for (const s of [0, 1]) { const g = s ? -1 : 1; leg(p, s, g * 0.075 * u, ya, za, 1.42, 0, -1.15, g * 0.05, -1, 0.2); reach(p, m, s, still(p, k, g * 0.27 * u, 0.045 * u, zh), [g, -0.5, -0.25], [0, 0, 1], [g * 0.1, 1, 0], 0.08); }
+}
+/** Down on the right knee, both hands at the left shoe, in no hurry at all. */
+function knot(p: Float32Array, m: Mind, c: number) {
+  const k = m.sk, u = k.u, f = sin(c * 5.2) * 0.022, y = 0.47 * u; p[0] = 0; p[1] = y - k.hipY; p[2] = -0.02 * u; set(p, QR, eul(0.28, 0, 0)); set(p, QC, eul(0.62, 0.06, 0)); set(p, QH, eul(0.22, 0, 0.03 * sin(c * 0.9)));
+  foot(p, k, 0, 0.1 * u, 0, 0.3 * u, 0, 0.08, 0, 0.15); p[LG + 7] = 1; leg(p, 1, -0.1 * u, 0.1 * u, -0.41 * u, 1.25, 0, -1.0, -0.05, -1, 0.4);
+  for (const s of [0, 1]) { const g = s ? -1 : 1; reach(p, m, s, still(p, k, (0.1 + g * (0.055 + f)) * u, (0.15 + g * f) * u, 0.36 * u), [g, 0.1, -0.6], [-g, 0, -0.3], [-g * 0.3, -0.8, 0.5], 0.7); }
 }
 /** Knocked over: flung back, a bounce, then sits up on the road rubbing the head until something else is asked for. */
 function fallen(p: Float32Array, m: Mind, t: number) {
@@ -252,7 +274,7 @@ export function think(m: Mind, dt: number, want: PedAnim, speed: number, heading
   m.clock += dt; m.t += dt; speed = Math.max(0, speed) / m.scale;
   if (fresh) { if (want !== m.anim) { m.anim = want; m.t = 9; } m.bt = 9; m.turn = 0; m.head = NaN; m.brolly = umbrella ? 1 : 0; }
   if (m.anim === 'getup' ? m.t > 1.2 || want === 'fall' : want !== m.anim) {
-    const next = m.anim === 'fall' && want !== 'fall' && m.t > 0.3 ? 'getup' : want; m.from.set(m.cur); m.bt = 0; m.bd = next === 'fall' || next === 'tap' /* the driver sees it for a fifth of a second */ ? 0.12 : next === 'getup' ? 0.35 : want === 'sit' || m.anim === 'sit' ? 0.5 : 0.3; m.anim = next; m.t = 0;
+    const next = m.anim === 'fall' && want !== 'fall' && m.t > 0.3 ? 'getup' : want; m.from.set(m.cur); m.bt = 0; m.bd = next === 'fall' || next === 'tap' /* the driver sees it for a fifth of a second */ ? 0.12 : next === 'getup' ? 0.35 : want === 'pushup' || want === 'lace' || m.anim === 'pushup' || m.anim === 'lace' ? 0.6 : want === 'sit' || m.anim === 'sit' ? 0.5 : 0.3; m.anim = next; m.t = 0;
   }
   if (Number.isNaN(m.head)) { m.head = heading; m.spd = speed; m.mv = speed > 0.05 ? 1 : 0; m.run = want === 'run' ? 1 : 0; }
   const dh = dt > 0 ? Math.abs(wrap(heading - m.head)) / dt : 0; m.head = heading; m.turn = damp(m.turn, dh, 8, dt);
@@ -301,7 +323,7 @@ export function bones(m: Mind, out: Float32Array, at: number): V {
   if (m.carry === 'cart') {
     const stood = 1 - ss(0.1, 0.6, m.mv), hold = stood < 1 ? 1 : 0, y = hold ? G[1] : CART, t = Math.acos(clamp(y / CART, 0.3, 1)), x0 = (k.shX + 0.12) * g, z0 = 0.2 * u;
     const q = rx(t * (1 - stood)), z: V = [lerp(hold ? G[0] : x0, x0, stood), lerp(Math.min(y, CART), CART, stood), lerp(hold ? G[2] : z0, z0, stood)]; put(CARRY, q, z, 0, 0, 0, 1);
-  } else if (m.carry === 'news') { if (a === 'sit') put(CARRY, mul(C, eul(-0.25, 0, 0)), add(W, rot(C, 0, k.shY - 0.16 * u - k.waistY, 0.37 * u)), 0, 0, 0, 1); else put(CARRY, mul(C, eul(0.12, 0, 0.06)), add(W, rot(C, (k.shX + 0.0) * g - 0.028 * u, k.elbY + 0.045 * u - k.waistY, 0.1 * u)), 0, 0, 0, 1); }
+  } else if (m.carry === 'news') { if (a === 'peek') put(CARRY, mul(C, eul(0.95, 0, 0)), add(W, rot(C, 0, k.elbY + 0.02 * u - k.waistY, 0.4 * u)), 0, 0, 0, 1); else if (a === 'sit') put(CARRY, mul(C, eul(-0.25, 0, 0)), add(W, rot(C, 0, k.shY - 0.16 * u - k.waistY, 0.37 * u)), 0, 0, 0, 1); else put(CARRY, mul(C, eul(0.12, 0, 0.06)), add(W, rot(C, (k.shX + 0.0) * g - 0.028 * u, k.elbY + 0.045 * u - k.waistY, 0.1 * u)), 0, 0, 0, 1); }
   else if (m.carry === 'handbag' && m.brolly < 0.5 && a !== 'sit' && a !== 'fall') { const e = armPoint(out, at, armB(0, FOR), [k.shX, k.elbY - 0.085 * u, 0]); put(CARRY, mul(sway, ry(PI / 2 * 0.6)), [e[0], e[1] + 0.012, e[2]], 0, 0, 0, 1); }
   else put(CARRY, sway, G, 0, 0, 0, 1);
   // the umbrella stays upright whatever the hand does

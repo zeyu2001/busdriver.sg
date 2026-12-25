@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from '../../core/shared';
+import { createShapes, type Shapes } from './shapes';
 
 type V = [number, number, number];
 /** Coloured simple shapes, baked into one geometry. glow lights up by itself, more at night. */
-class Kit {
+export class Kit {
   private parts: THREE.BufferGeometry[] = []; private jobs: (() => void)[] = []; private next = 0;
   /** Notes a part; it is made in work() or bake(). */
   put(make: () => THREE.BufferGeometry, hex: number, p?: V, r?: V, s?: V, glow?: number, rough?: number): this { this.jobs.push(() => this.part(make(), hex, p, r, s, glow, rough)); return this; }
@@ -28,7 +29,7 @@ function chamfer(w: number, h: number, d: number, b: number) {
 function picture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture { const e = document.createElement('canvas'); e.width = w; e.height = h; draw(e.getContext('2d')!); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 
 export interface Lorry { group: THREE.Group; head: THREE.Object3D; tail: THREE.Object3D; cloth: THREE.Mesh; wheels: THREE.Object3D[]; flags: THREE.Mesh; /** Places on the bed for people: x, y, z, heading. */ spots: [number, number, number, number][]; length: number; width: number }
-export interface Models {
+export interface Models extends Shapes {
   trolley(): THREE.Group; /** A square hole with its soil beside it. */ heap(): THREE.Object3D; durian(): THREE.Object3D; lorry(): Lorry; chopper(): { group: THREE.Group; rotor: THREE.Object3D; flag: THREE.Mesh }; jet(): THREE.Object3D; bag(): THREE.Object3D; board(top: string, bottom: string): THREE.Object3D; triangle(): THREE.Object3D; lamps(): THREE.Points; /** Two bright dots per animal in the headlights at night. */ eyes(n: number): THREE.Points; /** Three sprites: Z, Z, Z. */ snore(): THREE.Group;
   /** Does a bit of the work before anybody needs it, for about `ms` milliseconds. Gives something whose shaders can be compiled now, null for "call again", true when all is done. */ prepare(ms: number): THREE.Object3D | null | true;
 }
@@ -111,13 +112,14 @@ export function createModels(): Models {
   /** The first letters of a font cost some milliseconds: have them drawn once, unseen. */ const ink = (font: string, text: string) => (picture(8, 8, (c) => { c.font = font; c.fillText(text, 0, 8); }).dispose(), null);
   ink('900 74px "Noto Sans SC","Noto Sans CJK SC",sans-serif', '發生意兴隆'); // now, behind the loading screen: the first Chinese letters take longer than a frame may
   /** Same shape and material on an object of its own, so that one shader is compiled at a time. */ const probe = (o: THREE.Object3D) => { const m = o as THREE.Mesh; return new THREE.Mesh(m.geometry, m.material); };
+  const more = createShapes({ Kit, solid, geo, clone, waving, picture, flagTex, once });
   let sign: THREE.Object3D | null = null;
   /** What is left when the shapes are there: letters, pictures, and one thing for each kind of material. */ const LATER: (() => THREE.Object3D | null)[] = [
     () => ink('800 36px Overpass Variable,Overpass,sans-serif', 'KIM'), () => ink('900 118px Overpass Variable,Overpass,sans-serif', 'A'), () => (bannerTex(), null), () => (flagTex(), null),
-    () => M.trolley(), () => (M.lorry(), null), () => probe(M.lorry().cloth), () => probe(M.lorry().flags), () => probe(M.lorry().group.children.find((o) => ((o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map)!), () => (M.chopper(), null), () => probe(M.chopper().flag), () => (sign = M.board('A', 'B'), null), () => sign, () => M.lamps(), () => M.eyes(1), () => M.snore(),
+    () => M.trolley(), () => (M.lorry(), null), () => probe(M.lorry().cloth), () => probe(M.lorry().flags), () => probe(M.lorry().group.children.find((o) => ((o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map)!), () => (M.chopper(), null), () => probe(M.chopper().flag), () => (sign = M.board('A', 'B'), null), () => sign, () => M.lamps(), () => M.eyes(1), () => M.snore(), ...more.early,
   ];
   let zed: THREE.Texture | null = null; const M: Models = {
-    heap: () => clone(heapGeo), trolley() { const g = new THREE.Group(); g.add(clone(trolleyGeo)); return g; }, durian: () => clone(durianGeo), lorry: once(lorry), chopper: once(chopper), jet: () => clone(jetGeo), bag: () => clone(bagGeo), triangle: () => clone(triGeo),
+    ...more, heap: () => clone(heapGeo), trolley() { const g = new THREE.Group(); g.add(clone(trolleyGeo)); return g; }, durian: () => clone(durianGeo), lorry: once(lorry), chopper: once(chopper), jet: () => clone(jetGeo), bag: () => clone(bagGeo), triangle: () => clone(triGeo),
     board(top, bottom) { const g = new THREE.Group(), t = picture(512, 560, (c) => { c.fillStyle = '#f0ab1f'; c.fillRect(0, 0, 512, 560); c.strokeStyle = '#1a1a1a'; c.lineWidth = 14; c.strokeRect(20, 20, 472, 520); c.fillStyle = '#161616'; c.textAlign = 'center'; c.textBaseline = 'middle'; const fit = (s: string, y: number, max: number) => { const font = (f: number) => { c.font = `900 ${f}px Overpass Variable,Overpass,sans-serif`; }; font(max); const w = c.measureText(s).width; if (w > 430) font(Math.max(20, Math.floor((max * 430) / w))); c.fillText(s, 256, y); }; const w = top.split('|'); w.forEach((l, i) => fit(l, 150 + (i - (w.length - 1) / 2) * 110, 118)); c.fillRect(50, 300, 412, 8); const v = bottom.split('|'); v.forEach((l, i) => fit(l, 420 + (i - (v.length - 1) / 2) * 84, 78)); }), p = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.94), new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.12 })); p.position.set(0, 0.96, 0.02); p.rotation.x = -0.12; g.add(clone(boardGeo), p); return g; },
     lamps() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uH: { value: 800 }, uTime: G.uTime, uNight: G.uNight }, vertexShader: 'uniform float uH, uNight; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.); float d = length(mv.xyz); mv.xyz *= 1. - .25 / d; gl_Position = projectionMatrix * mv; gl_PointSize = clamp((mix(.42, .8, uNight) + d * .009) * uH * projectionMatrix[1][1] * .5 / d, 3., 200.); }', fragmentShader: 'uniform float uTime, uNight; void main() { float r = length(gl_PointCoord - .5) * 2.; float on = step(.5, fract(uTime * 1.45)); gl_FragColor = vec4(vec3(1., .42, .04) * (pow(max(0., 1. - r), 2.5) + 1.6 * smoothstep(.22, .05, r)), on * (.6 + .4 * uNight));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }); const p = new THREE.Points(g, m); p.frustumCulled = false; return p; },
     eyes(n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6).fill(-99), 3)); const p = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNight: G.uNight }, vertexShader: 'void main() { vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(70. / length(mv.xyz), 2.6, 7.); }', fragmentShader: 'uniform float uNight; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vec3(1., .86, .42) * (pow(max(0., 1. - r), 2.) + smoothstep(.5, .2, r)), uNight);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); p.frustumCulled = false; return p; },
