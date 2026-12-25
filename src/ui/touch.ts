@@ -36,6 +36,7 @@ export function createTouch(root: HTMLElement, press: (a: Action, down: boolean)
   round('photo', 'Take a photo', 'walk', row); round('jump', 'Jump', 'walk', row);
   const dash = h('button', 'round walk', ICON.run, row), dashOn = flag(dash, 'on'); dash.setAttribute('aria-label', 'Sprint'); let fast = false; const sprint = (v: boolean) => { fast = v; dashOn(v); }; dash.addEventListener('pointerdown', (e) => { e.preventDefault(); sprint(!fast); if (sid >= 0) me.run = fast; }); // stays on until the left thumb lets go
   const il = round('indL', 'Signal left', '', tray), ir = round('indR', 'Signal right', '', tray), ilOn = flag(il, 'on'), irOn = flag(ir, 'on'); round('lights', 'Lights', '', tray); round('radio', 'Next radio station', '', tray); round('kneel', 'Kneel the bus', '', tray); round('photo', 'Take a photo', '', tray);
+  [...tray.children].forEach((b, i) => { (b as HTMLElement).dataset.l = ['Left', 'Right', 'Lights', 'Radio', 'Kneel', 'Photo'][i]; });
   const pause = round('pause', 'Pause', 'corner', el);
 
   const me = { el, steer: 0, go: 0, stop: 0, moveX: 0, moveY: 0, run: false, lookX: 0, lookY: 0, setSteer, setMode, state, reset, step };

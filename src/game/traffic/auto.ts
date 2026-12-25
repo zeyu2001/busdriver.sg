@@ -21,7 +21,7 @@ export interface Auto extends Car, Thing {
   plan: Seg[]; at: number; s: number; lat: number; latV: number; latT: number; /** Metres beside the line after being pushed off it; fades while driving. */ ox: number; oz: number; /** Police by hand: how far it turns off its aim to get round things. */ swerve: number; wx: number; wz: number; slope: number;
   // what it has decided, refreshed some ten times a second
   tick: number; gap: number; gapV: number; gap0: number; line: number; cap: number; why: Why; blk: Thing | null; near: Auto[]; held: number; sure: Seg[]; dodge: Thing | null;
-  want: -1 | 0 | 1; wantT: number; coolT: number; halt: Halt | null; lastStop: number; leave: number; stuck: number; still: number; yieldT: number; greenT: number; honkT: number; flashT: number; waitT: number; pauseT: number; back: number; force: number; gaveT: number; hardT: number; filter: number; doneT: number; sign: -1 | 0 | 1; mate: number;
+  want: -1 | 0 | 1; wantT: number; coolT: number; halt: Halt | null; lastStop: number; leave: number; stuck: number; still: number; yieldT: number; greenT: number; honkT: number; flashT: number; waitT: number; pauseT: number; back: number; /** seconds it still leaves the bus the room it backed out of */ room: number; tries: number; force: number; gaveT: number; hardT: number; filter: number; doneT: number; sign: -1 | 0 | 1; mate: number;
 }
 
 const TAU = Math.PI * 2;

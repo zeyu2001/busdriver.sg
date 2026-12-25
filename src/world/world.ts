@@ -117,7 +117,7 @@ export function createWorld(c: any): CityWorld {
             if (sgn >= 0) { if (d < 1e-5) { x += ox * r; z += oz * r; nx = ox; nz = oz; } else { const k = (r - d) / d; x += ex * k; z += ez * k; nx = ex / d; nz = ez / d; } }
             else if (t > 0 && t < 1 && d < Math.min(r, 1.2)) { x += ox * (r + d); z += oz * (r + d); nx = ox; nz = oz; } else continue;
             hit = 'building'; any = true; }
-          const q = pgrid.get(key); if (q) for (const { c, i } of q) { if (y > 6 || (firm && c[i + 3] === 2)) continue; const ex = x - c[i], ez = z - c[i + 1], rr = r + c[i + 2], d = Math.hypot(ex, ez); if (d >= rr) continue; const k = d > 1e-5 ? (rr - d) / d : 0; x += ex * k; z += ez * k; if (d > 1e-5) { nx = ex / d; nz = ez / d; } hit = c[i + 3] ? 'prop' : 'tree'; tall ||= c[i + 3] === 4 || (!c[i + 3] && c[i + 2] >= 0.3); any = true; }
+          const q = pgrid.get(key); if (q) for (const { c, i } of q) { if (y > 1.6 /* pillars under a ramp, trees beside it */ || (firm && c[i + 3] === 2)) continue; const ex = x - c[i], ez = z - c[i + 1], rr = r + c[i + 2], d = Math.hypot(ex, ez); if (d >= rr) continue; const k = d > 1e-5 ? (rr - d) / d : 0; x += ex * k; z += ez * k; if (d > 1e-5) { nx = ex / d; nz = ez / d; } hit = c[i + 3] ? 'prop' : 'tree'; tall ||= c[i + 3] === 4 || (!c[i + 3] && c[i + 2] >= 0.3); any = true; }
         }
         if (!any) break; }
       out.x = x; out.z = z; out.nx = nx; out.nz = nz; out.hit = hit; out.tall = tall; return hit !== null;

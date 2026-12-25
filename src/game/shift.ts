@@ -39,6 +39,8 @@ export function createShift(g: Game): Shift {
   const inReach = (s: BusStop) => { const r = measure(s); return Math.abs(r.along) < REACH.along && Math.abs(r.across) < REACH.across && Math.abs(r.angle) < REACH.angle && Math.abs(g.bus.y - s.y) < 3; };
   function grade(s: BusStop): Grade { const r = measure(s), a = Math.abs(r.along), c = Math.abs(r.across), t = Math.abs(r.angle); return a < 0.9 && c < 0.45 && t < 0.07 ? 'zai' : a < 2.2 && c < 0.85 && t < 0.14 ? 'steady' : a < 4.5 && c < 1.6 && t < 0.3 ? 'can' : 'anyhow'; }
 
+  /** The one thing that was most off, in words. */
+  function fault(s: BusStop): string { const r = measure(s), a = Math.abs(r.along), c = Math.abs(r.across), t = Math.abs(r.angle) / 0.14, m = Math.max(a / 2.2, c / 0.85, t); return m === t ? 'Not straight' : m === c / 0.85 ? `${c.toFixed(1)} m too ${r.across > 0 ? 'far from' : 'close to'} the kerb` : `${a.toFixed(1)} m ${r.along > 0 ? 'past' : 'before'} the line`; }
   function objective(o: Objective | null) { const w = g.objective; if (w?.text === o?.text && w?.sub === o?.sub && w?.x === o?.x && w?.z === o?.z) return; g.objective = o; g.events.emit('objective', o ?? { text: '' }); }
   function toStop(i: number) { const s = stopAt(i), last = i === count() - 1; objective({ text: `Drive to ${stopName(s.name)}`, sub: last ? 'Last stop' : tally.zai + tally.steady < 2 ? 'Park inside the bus stop box' : undefined, x: s.bx, z: s.bz }); }
   function marker(on: boolean) {
@@ -103,7 +105,7 @@ export function createShift(g: Game): Shift {
     before = kept(); // whoever leaves in the middle of a stop does that stop again
     const b = g.bus, s = stopAt(i), k = grade(s), r = measure(s), last = i === count() - 1; while (self.next < i) { miss(self.next, self.next === i - 1); self.next++; }
     self.next = i; phase = 'serve'; openT = doneT = runT = partT = boarded = 0; shut = false; sx = b.x; sz = b.z; self.done[i] = k; tally.stops++; tally.late = self.late; if (k === 'zai') tally.zai++; if (k === 'steady') tally.steady++;
-    g.events.emit('stop:arrive', { stop: s, grade: k, offset: Math.hypot(r.along, r.across) }); self.combo = k === 'zai' || k === 'steady' ? self.combo + 1 : 0;
+    g.events.emit('stop:arrive', { stop: s, grade: k, offset: Math.hypot(r.along, r.across), why: k === 'zai' ? '' : fault(s) }); self.combo = k === 'zai' || k === 'steady' ? self.combo + 1 : 0;
     const m = bonus(self.combo), at = { x: s.x, y: s.y + 2.6, z: s.z }; g.points(Math.round(POINTS[k] * m), m > 1 ? `${WORD[k]} x${m}` : WORD[k], at);
     marker(false); objective({ text: last ? 'Last stop. Let everybody off' : 'Let everybody get on and off' }); g.pax.exchange(s, last);
   }

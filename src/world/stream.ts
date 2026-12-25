@@ -9,6 +9,7 @@ import { createGround } from './groundMaterials';
 import { createProps, type PropItem, type PropKind, type PropRef, type Props } from './props';
 import { FAR_SHADOW_LAYER } from './sky';
 import { createWater } from './water';
+import { createEdge } from './edge';
 import type { CityWorld } from './world';
 import type { Chunks } from './chunks';
 import { owner } from './load';
@@ -42,11 +43,11 @@ type State = 'asked' | THREE.Mesh | THREE.Group | null;
 const REACH: Record<string, Record<Tier, number>> = { paint: { low: 260, mid: 520, high: 800 }, kerb: { low: 180, mid: 380, high: 560 }, lanes: { low: 160, mid: 420, high: 700 }, iron: { low: 0, mid: 60, high: 110 } };
 
 export function createStream(q: Quality, r: THREE.WebGLRenderer, world: CityWorld, landmarks: LandmarkDef[], { workers, keys: names }: Chunks, onReady: () => void): Stream {
-  const group = new THREE.Group(); group.name = 'city'; const { plan: seen, ...ground } = createGround(q, r), dress = createDress(q, { plan: seen, ...ground }, world), mats: Record<string, THREE.Material> = { ...ground, water: createWater(q) }, bm = createBuildingMaterials(q, r); let flora: Flora | null = null, props!: Props; group.add(dress.group);
+  const group = new THREE.Group(); group.name = 'city'; const { plan: seen, ...ground } = createGround(q, r), dress = createDress(q, { plan: seen, ...ground }, world), mats: Record<string, THREE.Material> = { ...ground, water: createWater(q) }, bm = createBuildingMaterials(q, r); let flora: Flora | null = null, props!: Props; group.add(dress.group, createEdge(world, mats.water));
   const skip = landmarks.flatMap((l) => l.replaces), busy = workers.map(() => 0); let keys = new Set<string>();
   const recs: number[] = []; for (const e of world.edges as RoadEdge[]) { let h = 0; for (const c of e.name) h = (h * 31 + c.charCodeAt(0)) | 0; recs.push(e.ma, e.mb, e.width, e.lanesF, e.lanesB, e.cls, ((h >>> 5) % 100) / 130, e.pts.length, ...e.pts); }
   const { minX, minZ } = world.bounds, inbox: Msg[] = [], listeners: (() => void)[] = [];
-  workers.forEach((w, i) => { const data = Float32Array.from(recs); w.postMessage({ type: 'init', tier: q.tier, skip }); w.postMessage({ type: 'roads', data }, [data.buffer]); w.onmessage = (e: MessageEvent<Msg>) => { const m = e.data; if (m.key) { busy[i]--; inbox.push(m); } }; w.onerror = (e) => console.error('chunk worker', e.message); });
+  workers.forEach((w, i) => { const data = Float32Array.from(recs); w.postMessage({ type: 'init', tier: q.tier, skip, bounds: world.bounds }); w.postMessage({ type: 'roads', data }, [data.buffer]); w.onmessage = (e: MessageEvent<Msg>) => { const m = e.data; if (m.key) { busy[i]--; inbox.push(m); } }; w.onerror = (e) => console.error('chunk worker', e.message); });
   void names.then((k) => { keys = new Set(k); onReady(); });
   const G = new Map<string, { g: THREE.Group; x: number; z: number } | 'asked'>(), SH = new Map<string, State>(), FAR = new Map<string, State>(), DT = new Map<string, State>(), softs = new Map<string, SoftProp[]>();
   const marks = landmarks.map((d) => ({ d, near: null as THREE.Object3D | null, far: null as THREE.Object3D | null }));

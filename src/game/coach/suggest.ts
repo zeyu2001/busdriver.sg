@@ -1,6 +1,7 @@
 // Quiet moments: small talk, and in free roam one idea at a time for something nearby, with an arrow that goes away by itself.
 import type { Game, Objective } from '../api';
 import type { Facts } from './facts';
+import { onDrink } from '../foot/perks';
 import type { FootMore } from '../foot';
 import type { Mei } from './mei';
 
@@ -18,6 +19,7 @@ export function createSuggest(g: Game, f: Facts, mei: Mei) {
   const hush = () => { quiet = 0; };
   for (const k of ['score', 'bus:bump', 'offence', 'complaint', 'collect', 'stop:near', 'stop:arrive', 'bus:exit', 'bus:enter'] as const) g.events.on(k, hush);
   g.events.on('say', (e) => { if (e.who === 'boss') hush(); });
+  onDrink.push(() => { if (place) drop(); });
   const show = (o: Objective | null) => { mine = o; g.objective = o; g.events.emit('objective', o ?? { text: '' }); };
   const drop = () => { if (mine && g.objective === mine) show(null); mine = null; };
 

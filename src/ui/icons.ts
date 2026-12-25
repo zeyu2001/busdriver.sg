@@ -6,7 +6,7 @@ const line = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="curren
 export const ICON = {
   door: line('<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M12 3v18M9 11v3M15 11v3"/>'),
   horn: line('<path d="M3 10v4h3l7 4V6L6 10z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>'),
-  camera: line('<path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l1.5-2.5h7L17 7h2.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.5"/>'),
+  /** Another view: an eye between two arrows that go round. */ camera: line('<path d="M4.5 12s2.8-4 7.5-4 7.5 4 7.5 4-2.8 4-7.5 4-7.5-4-7.5-4z"/><circle cx="12" cy="12" r="1.7"/><path d="M5 6.2A9.5 9.5 0 0 1 18.6 5.6M18.9 2.4v3.4h-3.4M19 17.8A9.5 9.5 0 0 1 5.4 18.4M5.1 21.6v-3.4h3.4"/>'),
   use: line('<circle cx="9" cy="4.5" r="1.8"/><path d="M9 8.5l-3.5 2.5v3M9 8.5l1 5-3.5 7M10 13.5l4 2.5 1 4.5M9.5 9.5l3 3h3M19 3v5M16.8 6L19 8.2 21.2 6"/>'),
   indL: line('<path d="M11 5l-7 7 7 7v-4h9V9h-9z" fill="currentColor"/>'),
   indR: line('<path d="M13 5l7 7-7 7v-4H4V9h9z" fill="currentColor"/>'),
@@ -15,7 +15,7 @@ export const ICON = {
   map: line('<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"/>'),
   pause: line('<path d="M8.5 5v14M15.5 5v14" stroke-width="3.5"/>'),
   kneel: line('<path d="M3 9h18v7H3zM3 12.5h18M12 2v4M10 4.5l2 2 2-2"/><circle cx="7.5" cy="18" r="2"/><circle cx="16.5" cy="18" r="2"/>'),
-  photo: line('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/>'),
+  photo: line('<path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l1.5-2.5h7L17 7h2.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.5"/>'),
   jump: line('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 20h14"/>'),
   more: line('<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.5"/>'),
   run: line('<circle cx="14.5" cy="4.5" r="1.8"/><path d="M8 9.5l4-2 3 2 1.5 2.5H20M12 7.5l-1.5 5.5 3.5 2.5-1 5M10.5 13L8 16.5H4"/>'),

@@ -90,6 +90,7 @@ roughnessFactor = vKind < .5 ? max( roughnessFactor, .8 ) : vKind < 1.5 ? mix( r
 
 export function createCrowd(q: Quality): Crowd {
   const MAX = q.maxPeds + 40, low = q.tier === 'low', STEPS = low ? [4, 13] : q.tier === 'mid' ? [6, 24] : [7.5, 30], FAR = low ? 160 : 320;
+  const VEST = 8; // the captain with this seed wears the orange vest
   // ---- models
   const made = part('people', () => dress(low)), built = made.geos.map(unflat), props = made.props as Record<PropId, number[]>, models = {} as Record<PedKind, Model[]>;
   const nv = built.reduce((n, g) => n + g.getAttribute('position').count, 0), ni = built.reduce((n, g) => n + g.getIndex()!.count, 0);
@@ -136,7 +137,7 @@ export function createCrowd(q: Quality): Crowd {
 
   function spawn(kind: PedKind, seed: number): PersonHandle | null {
     const row = freeRows.pop(); if (row === undefined) return null;
-    const r = rng(Math.imul(seed | 0, 7919) + kind.length * 131 + kind.charCodeAt(0)), list = models[kind], model = list[Math.floor(r() * list.length)], v = model.v, hero = kind === 'captain';
+    const r = rng(Math.imul(seed | 0, 7919) + kind.length * 131 + kind.charCodeAt(0)), list = models[kind], hero = kind === 'captain', dice = r(), model = list[hero ? (seed === VEST ? 1 : 0) : Math.floor(dice * list.length)], v = model.v;
     const tall = hero ? 1 : 0.95 + r() * 0.1, girth = hero ? 1 : 0.95 + r() * 0.13, carry = v.carry[Math.floor(r() * v.carry.length)], rand = new Float32Array(8).map(() => r());
     const put = (slot: number, hex: number | string, rough = 0.85) => { col.set(hex as number); const c = col.getHex(), o = (row * P.N + slot) * 4; pal[o] = c >> 16; pal[o + 1] = (c >> 8) & 255; pal[o + 2] = c & 255; pal[o + 3] = rough * 255; };
     const [cc, uc] = propColours(carry, r); for (let i = 0; i < P.N; i++) put(i, 0x808080); v.pal(put, r); cc.forEach((c, i) => put(P.carry + i, c, carry === 'drink' ? 0.25 : 0.6)); uc.forEach((c, i) => put(P.umb + i, c, 0.55)); [0x20242c, 0x86b8e8, 0xf2f6fa, 0xe8906a].forEach((c, i) => put(P.phone + i, c, 0.2));

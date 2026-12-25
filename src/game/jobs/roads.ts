@@ -16,10 +16,12 @@ export type Roads = ReturnType<typeof createRoads>;
 export function createRoads(g: Game) {
   const W = g.world, E = W.edges, N = E.length * 2, dirOf = (w: number): 1 | -1 => (w & 1 ? -1 : 1), wayOf = (edge: number, dir: 1 | -1) => edge * 2 + (dir === 1 ? 0 : 1);
   // Which way leads into which: once, behind the loading screen. No motorways and car parks, no U-turns, no corner a bus cannot take, and nothing that ends in a dead end.
-  const into = new Float32Array(N), away = new Float32Array(N), next: number[][] = [], live = new Uint8Array(N);
+  const into = new Float32Array(N), away = new Float32Array(N), next: number[][] = [], live = new Uint8Array(N), back = new Uint8Array(N);
   const heading = (e: (typeof E)[number], d: number, dir: 1 | -1) => { W.lanePoint(e, Math.min(e.len, Math.max(0, d - 3 * dir)), 0, dir, q); const x = q.x, z = q.z; W.lanePoint(e, Math.min(e.len, Math.max(0, d + 3 * dir)), 0, dir, q); return Math.hypot(q.x - x, q.z - z) > 0.4 ? Math.atan2(q.x - x, q.z - z) : q.heading; };
-  for (const e of E) for (const dir of [1, -1] as const) { const w = wayOf(e.id, dir); if (!(dir === 1 ? e.lanesF : e.lanesB) || e.cls === 0 || e.cls === 7 || e.a === e.b || !e.len) continue; live[w] = 1; into[w] = heading(e, dir === 1 ? 4 : e.len - 4, dir); away[w] = heading(e, dir === 1 ? e.len - 4 : 4, dir); }
-  for (let w = 0; w < N; w++) { const o: number[] = []; next.push(o); if (!live[w]) continue; const e = E[w >> 1], n = w & 1 ? e.a : e.b; for (const id of W.nodes[n].edges) { if (id === e.id) continue; const k = wayOf(id, E[id].a === n ? 1 : -1); if (live[k] && Math.abs(wrap(into[k] - away[w])) < 2.1) o.push(k); } }
+  /** A bus cannot go closer than 30 m to the end of the map, so no way leads there; but whoever is there finds the way back. */
+  const B = W.bounds, EDGE = 36, outside = (e: (typeof E)[number]) => { for (let i = 0; i < e.pts.length; i += 3) if (e.pts[i] < B.minX + EDGE || e.pts[i] > B.maxX - EDGE || e.pts[i + 2] < B.minZ + EDGE || e.pts[i + 2] > B.maxZ - EDGE) return true; return false; };
+  for (const e of E) for (const dir of [1, -1] as const) { const w = wayOf(e.id, dir); if (!(dir === 1 ? e.lanesF : e.lanesB) || e.cls === 0 || e.cls === 7 || e.a === e.b || !e.len) continue; if (outside(e)) back[w] = 1; else live[w] = 1; into[w] = heading(e, dir === 1 ? 4 : e.len - 4, dir); away[w] = heading(e, dir === 1 ? e.len - 4 : 4, dir); }
+  for (let w = 0; w < N; w++) { const o: number[] = []; next.push(o); if (!live[w] && !back[w]) continue; const e = E[w >> 1], n = w & 1 ? e.a : e.b; for (const id of W.nodes[n].edges) { if (id === e.id) continue; const k = wayOf(id, E[id].a === n ? 1 : -1); if ((live[k] || (back[w] && back[k])) && Math.abs(wrap(into[k] - away[w])) < 2.1) o.push(k); } }
   for (let gone = true; gone; ) { gone = false; for (let w = 0; w < N; w++) if (live[w] && !next[w].some((k) => live[k])) { live[w] = 0; gone = true; } }
 
   // Famous places and hawker centres: the stop beside them, and the road they are seen from
@@ -48,7 +50,7 @@ export function createRoads(g: Game) {
     /** Look at every street within so many metres of a. Small streets count longer: a bus takes the big one if it can. */
     search(a: At, max: number) {
       run++; start = a; heap.length = 0; const go = (w: number, d: number, c: number, f: number, tight: boolean) => { if (seen[w] === run && cost[w] <= c) return; seen[w] = run; dist[w] = d; cost[w] = c; from[w] = f; scrapes[w] = (f === a.way ? 0 : scrapes[f]) + (tight ? 1 : 0); push(w); };
-      const leave = (w: number, d: number, c: number) => { if (d > max) return; for (const k of next[w]) if (live[k]) { const t = Math.abs(wrap(into[k] - away[w])), cls = E[k >> 1].cls, tight = t > 0.8 && Math.min(E[k >> 1].width, E[w >> 1].width) < 6; go(k, d, c + (t > 0.6 ? 15 : 0) + (tight ? 160 : 0) /* a bus scrapes the wall there: only when there is no other way */ + E[k >> 1].len * (cls === 5 ? 0.6 : cls === 4 ? 0.1 : 0), w, tight); } };
+      const leave = (w: number, d: number, c: number) => { if (d > max) return; for (const k of next[w]) if (live[k] || back[k]) { const t = Math.abs(wrap(into[k] - away[w])), cls = E[k >> 1].cls, tight = t > 0.8 && Math.min(E[k >> 1].width, E[w >> 1].width) < 6; go(k, d, c + (t > 0.6 ? 15 : 0) + (tight ? 160 : 0) /* a bus scrapes the wall there: only when there is no other way */ + E[k >> 1].len * (cls === 5 ? 0.6 : cls === 4 ? 0.1 : 0), w, tight); } };
       const e0 = E[a.way >> 1].len - a.along; leave(a.way, e0, e0); const done = new Set<number>(); while (heap.length) { const w = pop(); if (done.has(w)) continue; done.add(w); const L = E[w >> 1].len; leave(w, dist[w] + L, cost[w] + L); }
     },
     /** Bus stops of the last search, min to max metres away, that a bus reaches without scraping round a corner. */

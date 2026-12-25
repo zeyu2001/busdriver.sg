@@ -90,14 +90,14 @@ export interface Shift extends System {
   along: number; off: number;
 }
 export interface Law extends System { level: number /* 0..5 */; add(amount: number, why: string): void; fine(kind: 'redlight' | 'speeding' | 'crash' | 'wrongway' | 'pavement' | 'knockperson' | 'ran-stop'): void; reset(): void }
-export interface Foot extends System { exit(): void; enter(): void; near: null | { key: string; text: string; act(): void } }
+export interface Foot extends System { exit(): void; enter(): void; /** Get off and pick up litter for the police. False when there is no place for it. */ serve(): boolean; near: null | { key: string; text: string; act(): void } }
 export interface Finds extends System { sets: AlbumSet[]; blips: Blip[]; readonly roll: Roll | null }
 /** Hints, tutorial, Auntie Mei. */
 export interface Coach extends System { tutorial: boolean; /** Show a hint once ever (or again when `again`). */ hint(id: string, text: string, keys?: string, touch?: string, again?: boolean): void }
 /** Random things that happen. */
 export interface Happen extends System { force(id: string): void; readonly current: string | null; /** Where a surprise is going on close ahead of the bus: worth a look. */ readonly spot?: { x: number; z: number } | null }
 /** Paid jobs in free roam. */
-export interface Jobs extends System { /** One is on offer or running: nobody else should suggest anything. */ readonly busy: boolean; /** The kopi cup counts now, without a shift. */ readonly cup: boolean; blips: Blip[]; /** The way there, for the maps. */ readonly way: RouteDef | null; /** The next piece of it, for the arrow. */ readonly lead: { x: number; z: number; dist: number } | null }
+export interface Jobs extends System { /** One is on offer or running: nobody else should suggest anything. */ readonly busy: boolean; /** The kopi cup counts now, without a shift. */ readonly cup: boolean; /** People of the job who sit in the bus now. */ readonly riders: number; blips: Blip[]; /** The way there, for the maps. */ readonly way: RouteDef | null; /** The next piece of it, for the arrow. */ readonly lead: { x: number; z: number; dist: number } | null }
 export interface Objective { text: string; sub?: string; x?: number; z?: number }
 
 export interface Game extends Ctx {

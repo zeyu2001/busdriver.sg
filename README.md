@@ -24,9 +24,9 @@ npm run preview    # http://localhost:5181, serves dist/
 
 The title screen tours the city: every service has its own short film (`src/game/films.ts`), and picking a number plays that one. All eight services can be driven from the start: pick a number on the title screen, or **Change route** in the pause menu. Stars are kept per service.
 
-**Free roam** has no timetable, but Auntie Mei calls with paid jobs: charters, a lost ah ma, a race against Uncle Seng, city tours, hot soup to deliver. Drive there to take one, drive away to drop it (`src/game/jobs/`). The way along the roads is drawn on both maps, and the arrow follows it; following it takes the job. The line avoids corners a bus can hardly take.
+**Free roam** has no timetable, but Auntie Mei calls with paid jobs: charters, a lost ah ma, a race against Uncle Seng, city tours, hot soup to deliver. She offers two at a time: press 1 or 2, or tap one; say nothing and she picks for you (`src/game/jobs/`). Uncle Seng remembers the score, and the further you are ahead, the more he bets and the harder he drives. The way along the roads is drawn on both maps, and the arrow follows it; following it takes the job. The line avoids corners a bus can hardly take.
 
-**Speeding** gets you flashed: a grey photo in the post and a small fine. Get flashed again soon after and the police come; stop for the ticket or lose them (`src/game/law.ts`). Fines never take more than $14 a minute.
+**Speeding** gets you flashed: a grey photo in the post and a small fine. Get flashed again soon after and the police come; stop for the ticket or lose them (`src/game/law.ts`). Fines never take more than $14 a minute. No money for the ticket in free roam? Then it is a Corrective Work Order: orange vest, six pieces of litter, and everybody has something to say about it (`order()` in `src/game/foot/errands.ts`).
 
 **Photos** (P, or the camera on foot) get up to three stars for how well somebody or something stands in the picture. The best eighteen are kept in the album on your device (`src/game/finds/roll.ts`). From the bus the picture is taken through the windscreen and zooms in; get close for the third star.
 
@@ -56,6 +56,7 @@ Development builds have robots in the page: `robot.start('106')` drives a route 
 ```
 node tools/routes.mjs 106 147 36 67 133 16 100 170      # drives whole routes: bumps, stuck places, waits over 12 s, how well it stopped
 node tools/pacing.mjs 106                               # drives in real time and lists every stretch where nothing happens, and lines heard twice
+node tools/soak.mjs jams.jsonl                          # cruises around town for hours and writes down who waits for whom when the bus stands still
 node tools/reach.mjs                                    # no browser: is every bus stop joined to the rest of the city for somebody on foot (about 2 minutes)
 node tools/jobs.mjs charter race:late                   # free roam jobs at three places, to a good or a bad end: time, pay, stuck places
 node tools/films.mjs OUTDIR 106,133 [--phone] [--ui]    # pictures of the title films, three moments of every shot

@@ -220,6 +220,7 @@ export function createMind(S: Sim): Mind {
     if (c.doneT > 0) c.doneT -= dt; const near = turn && turnD < 34 ? (turn.turn > 0 ? -1 : 1) : 0;
     c.sign = c.silent ? 0 : c.halt ? -1 : c.leave > 0 ? 1 : c.want ? c.want : c.doneT > 0 ? c.sign : c.dodge ? (c.latT < c.lat - 0.3 ? 1 : c.latT > c.lat + 0.3 ? -1 : 0) : (near as -1 | 0 | 1);
     // patience
+    if (c.room > 0 && front !== bus && c.blk !== bus) { c.room = 0; c.tries = 0; } // the bus is through
     if (front === bus && bus.speed < -0.2 && gap < 5 && v < 1.5 && c.back < 0.5 && bus.sn * c.sn + bus.cs * c.cs > 0.5) backUp(c, 1.4); // the bus backs out of something: make room
     c.honkT -= dt; const onBus = front === bus || c.blk === bus;
     if (onBus && v < 0.6 && S.busStill > 1 && !(S.busServing && S.busStill < 40) && red > 60 && (green < 60 || c.why === 'bus' || !s.lane || S.busStill > 8)) { c.greenT += dt; if (c.greenT > 4 && c.honkT <= 0) { S.honk(c); S.flash(c); c.honkT = 4 + S.rnd() * 6; c.angry = Math.min(1, c.angry + 0.25); } } else c.greenT = Math.max(0, c.greenT - dt * 2);
@@ -243,6 +244,8 @@ export function createMind(S: Sim): Mind {
     if (!loop && o !== c && o.doing === 'drive' && o.why !== '' && c.still < 25) return; // the one at the head sorts it out
     c.force = 3.5; if (c.still < 9) return;
     const t = c.blk; if (t && c.gap > 1.2 && c.gap < 12) { look(c, c.latT, NQ, 1, c.hw + 0.2, 3); hitQ = 0; if (scan(c, t, NQ, c.hw + 0.2) < Infinity && around(c, t, c.gap, hitQ)) return; }
+    // nose to nose with the bus: back out, a bit more each time, and stay there until it has gone through
+    if (t === S.bus && c.gap < 12 && !S.busServing && c.sn * t.sn + c.cs * t.cs < 0.35) { if (c.room > 0 || c.back > 0) return; c.tries = (c.tries % 4) + 1; const k = 1.4 + 1.3 * c.tries; backUp(c, k); c.room = k + 11; return; }
     if (c.back <= 0 && c.still > 11) { backUp(c, 1.6 + S.rnd() * 1.6); const i = c.plan.findIndex((k, j) => j > c.at && !k.lane); if (c.plan[c.at].lane && i > 0 && S.rnd() < 0.5) { cut(c, i); extend(c, 40); } }
   }
   return { think, extend, release, place, unjam, probe };

@@ -1,6 +1,6 @@
 // Small favours for people in the street. Two or three are on offer around the captain at any time; one can be under way.
 // Giver and goal always stand on the same stretch of pavement, walked through in the head first, so each one can be finished without crossing a road.
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { Blip } from '../../ui/hud';
 import type { PedKind, PersonHandle } from '../../core/types';
 import { clamp, damp, wrap } from '../../core/shared';
@@ -12,19 +12,20 @@ import type { Town } from './town';
 import { NAME, VOICE, aside, bubble, face, floor, free, newHit, onRing, push, recorded, ringAt, speak, walkable, type P2, type Use } from './util';
 
 export type ErrandId = 'card' | 'trolley' | 'tourist' | 'photo' | 'chope' | 'kopi' | 'lion' | 'umbrella';
-interface Offer { id: ErrandId; who: PedKind; seed: number; x: number; z: number; h: number; ring: number; s0: number; s1: number; t: P2; name: string; p: PersonHandle | null; sign: THREE.Sprite | null; use: Use; age: number }
+interface Offer { id: ErrandId | 'order'; who: PedKind; seed: number; x: number; z: number; h: number; ring: number; s0: number; s1: number; t: P2; name: string; p: PersonHandle | null; sign: THREE.Sprite | null; use: Use; age: number }
 interface Job { tick(dt: number): void; use: Use | null }
 interface Def { who: PedKind[]; call: string; /** metres from giver to goal */ far: [number, number]; /** giver away from the stop, goal at the stop */ swap?: boolean; when?(): boolean; place?(o: Offer): boolean; start(o: Offer, p: PersonHandle): Job }
 export interface Errands {
-  uses(out: Use[]): void; look(): void; update(dt: number): void; blips: Blip[]; readonly active: ErrandId | null;
+  uses(out: Use[]): void; look(): void; update(dt: number): void; blips: Blip[]; readonly active: ErrandId | 'order' | null;
   /** The captain fell over or jumped: bad for anything carried. */ jolt(k: number): void;
   drop(quiet?: boolean): void;
+  /** Corrective Work Order: litter to pick up beside the bus. Is there room for it; and off it goes. */ room(): boolean; order(): boolean;
   /** For tests: make this one now, near the captain. */ force(id: ErrandId): Offer | null; readonly offers: Offer[]; /** what the current one wants right now */ readonly goal: Objective | null;
 }
 const hit = newHit();
 
 export function createErrands(g: Game, town: Town, line: Line): Errands {
-  const me = g.me, offers: Offer[] = [], blips: Blip[] = [], gone: { p: PersonHandle; t: number }[] = [], folk: PersonHandle[] = [], props: THREE.Object3D[] = [], recent: ErrandId[] = [], /* things left behind after an errand, gone when its people are */ kept: THREE.Object3D[] = [];
+  const me = g.me, offers: Offer[] = [], blips: Blip[] = [], gone: { p: PersonHandle; t: number }[] = [], folk: PersonHandle[] = [], props: THREE.Object3D[] = [], recent: Offer['id'][] = [], /* things left behind after an errand, gone when its people are */ kept: THREE.Object3D[] = [];
   let job: Job | null = null, cur: Offer | null = null, mine: Objective | null = null, lit = '', wait = 1.5, spill = 0, seed = 1;
   const near = (a: P2, r: number) => Math.hypot(a.x - me.x, a.z - me.z) < r, gap = (a: P2, b: P2) => Math.hypot(a.x - b.x, a.z - b.z), pick = <T,>(l: T[]) => l[Math.floor(g.random() * l.length)];
   const use = (at: P2, text: string, act: () => void, r = 2.1): Use => ({ x: at.x, y: me.y, z: at.z, r, text, act, first: 1 });
@@ -49,7 +50,7 @@ export function createErrands(g: Game, town: Town, line: Line): Errands {
   const say = (p: PersonHandle, line: string) => speak(g, VOICE[p.kind], line, p);
 
   function win(pay: number, p: PersonHandle, line: string, anim: PersonHandle['anim'] = 'wave') { const o = cur!; p.anim = anim; say(p, line); g.money(pay, 'A favour'); g.points(Math.round(pay * 20), 'Kampong spirit', { x: p.x, y: p.y + 2, z: p.z }); g.audio?.play('collect'); tell(onErrand, o.id, o.name); finish(); }
-  function finish() { if (cur) { recent.push(cur.id); if (recent.length > 5) recent.shift(); if (cur.p && !folk.includes(cur.p)) folk.push(cur.p); cur.p = null; remove(cur); } for (const p of folk) gone.push({ p, t: 0 }); folk.length = 0; for (const m of props) if (m.userData.keep) kept.push(m); else g.scene.remove(m); props.length = 0; job = null; cur = null; spill = 0; wait = 6; clearGoal(); beam(null); }
+  function finish() { if (cur) { if (cur.id !== 'order') recent.push(cur.id); if (recent.length > 5) recent.shift(); if (cur.p && !folk.includes(cur.p)) folk.push(cur.p); cur.p = null; remove(cur); } for (const p of folk) gone.push({ p, t: 0 }); folk.length = 0; for (const m of props) if (m.userData.keep) kept.push(m); else g.scene.remove(m); props.length = 0; job = null; cur = null; spill = 0; wait = 6; clearGoal(); beam(null); }
 
   // ---------------------------------------------------------------- the eight favours
   const DEFS: Record<ErrandId, Def> = {
@@ -90,6 +91,31 @@ export function createErrands(g: Game, town: Town, line: Line): Errands {
       say(p, 'No umbrella. Can walk with me? Very near only.'); goal(`Walk to ${o.name}`, o.t, 'Keep her under the umbrella'); const f = follower(p); let wet = 0, call = 0;
       return { use: null, tick(dt) { const d = f(dt, clamp(me.speed * 1.1, 1.3, 2.3), 0.85); if (d > 2.6) { wet += dt; call = 1.6; } if (call > 0) { call -= dt; bubble(g, 'errand', p, wet > 6 ? 'My hair! My hair!' : 'Eh, slow down! I getting wet!', 40); } if (near(o.t, 3) && d < 3.2) win(wet > 9 ? 1.5 : 3, p, wet > 9 ? 'I say share, not chase you. Thank you anyway.' : 'Dry until the end! Next time I take your bus.'); } }; } },
   };
+  // ---------------------------------------------------------------- no money for the summons: an orange vest and six pieces of litter
+  const LITTER: [ThingId, string][] = [['tea', 'Bubble tea, half full'], ['can', 'Grass jelly can'], ['packet', 'Chicken rice box'], ['news', 'Yesterday\'s newspaper'], ['tissue', 'Somebody\'s chope tissue'], ['toto', 'Toto ticket, one number short']];
+  const REMARK: Partial<Record<PedKind, string>> = { uncle: 'You miss one. There. No, there.', auntie: 'Aiyo, captain. What did you do?', pakcik: 'Last time I also kena. Very healthy.', makcik: 'Kesian. Drink some water, captain.', anneh: 'Good work, boss. Slowly, slowly.', akka: 'Somebody give this captain a medal.', student_m: 'Is that our bus captain? Wait, I film.', student_f: 'Orange is so your colour, captain!', nsf: 'Sign extra also ah, captain?', office_m: 'So who is driving the bus?', office_f: 'Finally, somebody cleans this place.', tourist: 'What lovely volunteers they have here!', rider: 'Eh, my cup is there also. Thanks ah!', worker: 'Boss, that one my job.', kid: 'Mummy, why is the bus driver orange?' };
+  function litter() {
+    const b = g.bus, w = new THREE.Vector3(); b.toWorld(b.spec.width / 2 + 1, 0, b.model.doorOut.front.z, w); const r = onRing(g, w.x, w.z); if (!r || r.d > 14) return null; const R = g.world.rings[r.ring];
+    for (const gap of [6, 4.6]) for (const from of [4, 10, 17]) for (const dir of [1, -1]) {
+      const at = (k: number) => r.s + dir * (from + k * gap), a = r.s, z = at(5); if (R.closed ? Math.abs(z - a) > R.len * 0.8 : Math.min(a, z) < 1 || Math.max(a, z) > R.len - 1) continue; if (!walkable(g, r.ring, a, z)) continue;
+      const l = LITTER.map((_, k) => aside(g, r.ring, at(k), 0.35, k % 2 ? 0.9 : 0.15)), c = aside(g, r.ring, r.s + dir * (from - 2.2), 0.4, 0.9); if (c && l.every((q) => q)) return { l: l as P2[], c, ring: r.ring, s0: a, s1: z };
+    } return null;
+  }
+  function order(): boolean {
+    errands.drop(true); const L = litter(); if (!L) return false; const cop = person('police', L.c.x, L.c.z, L.c.h); if (!cop) return false;
+    cur = { id: 'order', who: 'police', seed: 0, x: L.c.x, z: L.c.z, h: L.c.h, ring: L.ring, s0: L.s0, s1: L.s1, t: L.l[0], name: 'the litter', p: cop, sign: null, use: use(me, '', () => {}), age: 0 };
+    const l = L.l.map((q, i) => ({ x: q.x, z: q.z, name: LITTER[i][1], m: prop(LITTER[i][0], q.x, floor(g, q.x, q.z, 0.15) + 0.005, q.z), got: false })), sack = prop('sack', me.x, me.y, me.z), met = new Set<PersonHandle>(); l.forEach((q, i) => { q.m.rotation.y = i * 2.1; }); let n = 0, hush = 5;
+    g.audio?.play('objective'); say(cop, 'No money, never mind. Vest on, bag in hand. Six pieces of litter, then you can go.');
+    job = { use: null, tick(dt) {
+      if (g.view !== 'walk') { say(cop, 'Eh! Captain! Not finished yet!'); g.law.add(1.5, 'Ran away from the litter'); g.hud.toast('You ran away', 'He wrote that down also', 'bad'); finish(); return; }
+      dangle(sack, me, g.time); sack.scale.setScalar(0.5 + n * 0.085);
+      for (const q of l) if (!q.got && near(q, 1.15)) { q.got = true; q.m.visible = false; n++; g.audio?.play('collect'); g.points(10, q.name, { x: q.x, y: me.y + 1, z: q.z }); if (n === 3) { hush = 4; say(cop, 'Half already. That corner also got one.'); } }
+      if (n === l.length) { cop.anim = 'wave'; say(cop, 'Swee. So clean, can eat from the floor. Go, drive nicely.'); g.law.add(-5, 'You cleaned the street'); g.money(2, 'Found in the litter'); g.points(120, 'Street cleaned', { x: me.x, y: me.y + 2, z: me.z }); g.hud.toast('Work order done', 'And two dollars in the rubbish. Finders keepers', 'good'); finish(); return; }
+      let b = l[0], bd = 1e9; for (const q of l) { const d = gap(q, me); if (!q.got && d < bd) { bd = d; b = q; } } goal('Pick up the litter', b, `${n} of ${l.length}`);
+      if ((hush -= dt) > 0) return; hush = 0.3; const w = g.peds.near(me.x + Math.sin(me.heading) * 3, me.z + Math.cos(me.heading) * 3, 5); if (!w || w === cop || met.has(w)) return; met.add(w); const line = REMARK[w.kind]; if (line) { hush = 4.5; say(w, line); }
+    } }; look(); return true;
+  }
+
   // ---------------------------------------------------------------- where they can happen
   function landmarkFor(o: Offer): boolean {
     let bd = 1e9, found = false; const tryAt = (x: number, z: number, name: string, max: number) => { const d = Math.hypot(x - o.x, z - o.z); if (d < 40 || d > 170 || d > bd) return; const r = onRing(g, x, z); if (!r || r.ring !== o.ring || r.d > max) return; const L = Math.abs(r.s - o.s0); if (L < 40 || L > 150 || !g.stream.ready(x, z, 30) || !walkable(g, o.ring, o.s0, r.s)) return; const q = aside(g, o.ring, r.s, 0.5, 0.6); if (!q) return; bd = d; o.t = q; o.s1 = r.s; o.name = name; found = true; };
@@ -113,7 +139,7 @@ export function createErrands(g: Game, town: Town, line: Line): Errands {
   }
   const placeName = (q: P2) => { let best = 'the corner there', d = 45; for (const s of g.world.stops) { const e = Math.hypot(s.x - q.x, s.z - q.z); if (e < 14) return 'the bus stop'; } for (const p of g.world.places) { const e = Math.hypot(p.x - q.x, p.z - q.z); if (e < d) { d = e; best = p.name; } } return best; };
 
-  function begin(o: Offer) { if (job || !o.p) return; cur = o; g.audio?.play('objective'); if (o.sign) o.sign.visible = false; o.p.anim = 'idle'; job = DEFS[o.id].start(o, o.p); look(); }
+  function begin(o: Offer) { if (job || !o.p) return; cur = o; g.audio?.play('objective'); if (o.sign) o.sign.visible = false; o.p.anim = 'idle'; job = DEFS[o.id as ErrandId].start(o, o.p); look(); }
   function remove(o: Offer) { if (o.p) { g.crowd.free(o.p); o.p = null; } if (o.sign) { g.scene.remove(o.sign); o.sign.material.dispose(); o.sign = null; } const i = offers.indexOf(o); if (i >= 0) offers.splice(i, 1); }
   function appear(o: Offer) { if (o.p) return; const p = g.crowd.spawn(o.who, o.seed); if (!p) return; p.x = o.x; p.z = o.z; p.y = floor(g, o.x, o.z, 0.15); p.heading = o.h; p.speed = 0; p.anim = 'wave'; o.p = p; if (!o.sign) g.scene.add((o.sign = mark())); }
   /** The shaft of light over the goal, only while it is some way off. */
@@ -125,15 +151,15 @@ export function createErrands(g: Game, town: Town, line: Line): Errands {
     for (const o of [...offers]) { const d = Math.hypot(o.x - g.px, o.z - g.pz); o.age += 0.25; if (o === cur) { if (d > 420) errands.drop(); continue; } if (d > 330 || (o.id === 'umbrella' && g.env.rain < 0.08) || (o.age > 240 && d > 60)) { remove(o); continue; } if (d < 85) appear(o); else if (d > 110 && o.p) { g.crowd.free(o.p); o.p = null; if (o.sign) o.sign.visible = false; } }
     for (let i = gone.length - 1; i >= 0; i--) { const q = gone[i]; q.t += 0.25; if (q.t > 5 && (q.p.anim === 'wave' || q.p.anim === 'angry')) q.p.anim = 'phone'; const d = Math.hypot(q.p.x - g.px, q.p.z - g.pz); if (d > 45 || (q.t > 40 && d > 20)) { const k = town.seated.indexOf(q.p); if (k >= 0) town.seated.splice(k, 1); g.crowd.free(q.p); gone.splice(i, 1); for (const m of kept.splice(0)) g.scene.remove(m); } }
     wait -= 0.25; if (!job && wait <= 0 && offers.length < 3 && g.mode !== 'title') { const ids = (Object.keys(DEFS) as ErrandId[]).filter((k) => !recent.includes(k) && offers.every((o) => o.id !== k)); const wet = g.env.rain > 0.15 && ids.includes('umbrella') && g.random() < 0.4, o = make(wet ? 'umbrella' : pick(ids), 18, offers.length ? 260 : 130); if (o) { offers.push(o); wait = 3; } }
-    blips.length = 0; if (!job && (walk || !g.shift.route)) for (const o of offers) blips.push({ x: o.x, z: o.z, kind: 'person', label: DEFS[o.id].call });
+    blips.length = 0; if (!job && (walk || !g.shift.route)) for (const o of offers) blips.push({ x: o.x, z: o.z, kind: 'person', label: DEFS[o.id as ErrandId].call });
   }
   const errands: Errands = {
     blips, offers, get active() { return cur?.id ?? null; }, get goal() { return mine; },
     uses(out) { if (job) { if (job.use) out.push(job.use); } else for (const o of offers) if (o.p) out.push(o.use); },
-    look,
+    look, order, room: () => !!litter(),
     update(dt) {
       if (job) { job.tick(dt); if (cur?.p && cur.p.anim !== 'walk' && cur.p.anim !== 'run' && cur.id !== 'photo' && near(cur.p, 9)) face(cur.p, me.x, me.z, dt); }
-      for (const o of offers) if (o.p && o !== cur) { const p = o.p, d = Math.hypot(p.x - g.px, p.z - g.pz), show = !job && g.view === 'walk'; p.anim = d < 26 && d > 3 && !job ? 'wave' : 'idle'; if (d < 12) face(p, g.px, g.pz, dt); if (show && d < 12) bubble(g, 'offer' + o.id, p, DEFS[o.id].call); if (o.sign) { const c = Math.hypot(p.x - g.camera.position.x, p.z - g.camera.position.z), k = clamp(c * 0.034, 0.42, 2.1); o.sign.visible = !job && d >= 12 && (g.view === 'walk' || !g.shift.route); o.sign.scale.set(k, k, 1); o.sign.position.set(p.x, p.y + p.height * p.scale + 0.12 + 0.05 * Math.sin(g.time * 3), p.z); } }
+      for (const o of offers) if (o.p && o !== cur) { const p = o.p, d = Math.hypot(p.x - g.px, p.z - g.pz), show = !job && g.view === 'walk'; p.anim = d < 26 && d > 3 && !job ? 'wave' : 'idle'; if (d < 12) face(p, g.px, g.pz, dt); if (show && d < 12) bubble(g, 'offer' + o.id, p, DEFS[o.id as ErrandId].call); if (o.sign) { const c = Math.hypot(p.x - g.camera.position.x, p.z - g.camera.position.z), k = clamp(c * 0.034, 0.42, 2.1); o.sign.visible = !job && d >= 12 && (g.view === 'walk' || !g.shift.route); o.sign.scale.set(k, k, 1); o.sign.position.set(p.x, p.y + p.height * p.scale + 0.12 + 0.05 * Math.sin(g.time * 3), p.z); } }
       for (const q of gone) if (q.p.anim !== 'dance' && q.p.anim !== 'sit' && Math.hypot(q.p.x - g.px, q.p.z - g.pz) < 9) face(q.p, g.px, g.pz, dt);
     },
     jolt(k) { if (cur?.id === 'kopi') spill += k; },

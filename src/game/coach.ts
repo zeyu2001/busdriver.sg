@@ -121,7 +121,7 @@ export function createCoach(g: Game): CoachPlus {
   E.on('money', (e) => { if (e.delta > 0) { news.pay = 0; if (!seen.money) { seen.money = true; mark('see:money'); } } });
   E.on('complaint', (e) => { if (e.delta <= 0) return; if (!H.complaint) news.complaint = 0; else if (e.level > 1.5 && Math.floor(e.level) > Math.floor(e.level - e.delta)) react('boss_complaint', e.level > 3 ? 2 : 1); });
   E.on('bus:horn', (e) => { if (e.on && f.moved > 5) did.add('horn'); });
-  E.on('offence', (e) => { if (e.kind === 'redlight') react('boss_red_light', 1); else if (e.kind === 'speeding') react('boss_speeding'); else if (e.kind === 'crash') react('boss_crash'); else if (e.kind === 'pavement') react('boss_pavement'); });
+  E.on('offence', (e) => { if (e.kind === 'redlight') react('boss_red_light', 1); else if (e.kind === 'speeding') react('boss_speeding'); else if (e.kind === 'crash') react('boss_crash'); else if (e.kind === 'pavement') react('boss_pavement', undefined, 14, 150); });
   E.on('stop:arrive', (e) => { if (e.grade === 'zai' && H['ok:shut']) react('boss_praise', undefined, 4, 150); });
   E.on('stop:depart', (e) => { if (e.early) react('boss_early'); });
 

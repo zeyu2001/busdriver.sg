@@ -23,7 +23,7 @@ let shared: THREE.MeshStandardMaterial | null = null;
 const plain = () => (shared ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 }));
 const picture = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
-export type ThingId = 'card' | 'trolley' | 'lion' | 'bag' | 'cup' | 'tissue';
+export type ThingId = 'card' | 'trolley' | 'lion' | 'bag' | 'cup' | 'tissue' | 'tea' | 'packet' | 'news' | 'can' | 'toto' | 'sack';
 const made = new Map<ThingId, THREE.Mesh>();
 /** A fresh copy that shares geometry and material. Origin: on the ground, or at the grip for the bag, or at the neck for the lion. */
 export function thing(id: ThingId): THREE.Mesh { let m = made.get(id); if (!m) made.set(id, (m = BUILD[id]())); return m.clone(); }
@@ -64,6 +64,13 @@ const BUILD: Record<ThingId, () => THREE.Mesh> = {
     const k = new Kit(), white = 0xf2efe6, green = 0x2f7a55; k.rod(white, [0, 0, 0], [0, 0.012, 0], 0.05, 16, 0.075).rod(white, [0, 0.012, 0], [0, 0.075, 0], 0.03, 14, 0.045).rod(green, [0, 0.05, 0], [0, 0.058, 0], 0.0405, 14, 0.042).rod(0x5a2f17, [0, 0.0745, 0], [0, 0.0765, 0], 0.041, 14).ring(white, [0.055, 0.045, 0], 0.018, 0.006).rod(0xb9c0c3, [-0.05, 0.02, 0.045], [0.05, 0.024, 0.045], 0.004, 5); return k.mesh();
   },
   tissue() { const k = new Kit(); k.box(0x3d9ad2, [0, 0.016, 0], [0.15, 0.032, 0.1]).box(0xf7fbfd, [0, 0.033, 0], [0.09, 0.003, 0.05]).box(0xf4c838, [0, 0.0335, 0.036], [0.15, 0.002, 0.014]); return k.mesh(); },
+  // litter, half as big again as real
+  tea() { const k = new Kit(); k.rod(0xc79a6b, [-0.13, 0.066, 0], [0.12, 0.07, 0], 0.05, 14, 0.066).rod(0xf3f0ea, [0.12, 0.07, 0], [0.128, 0.07, 0], 0.07, 14).rod(0xe0559a, [0.1, 0.075, 0.01], [0.24, 0.1, 0.03], 0.011, 7); for (let i = 0; i < 9; i++) k.ball(0x20130d, [-0.12 + (i % 3) * 0.03, 0.03 + (i % 4) * 0.012, -0.036 + (i % 5) * 0.018], 0.013, 6); k.ball(0xc79a6b, [0.2, 0.002, 0.06], [0.1, 0.003, 0.07], 12); return k.mesh(); },
+  packet() { const k = new Kit(), w = 0xf4f3ee; k.box(w, [0, 0.03, 0], [0.26, 0.06, 0.24]).box(w, [0, 0.1, -0.15], [0.26, 0.24, 0.025], [-0.35, 0, 0]).box(0xe9dfc2, [0, 0.063, 0.01], [0.21, 0.012, 0.18]).ball(0xe9dfc2, [-0.05, 0.068, 0], [0.05, 0.022, 0.05], 9).box(0xd98b4a, [0.055, 0.074, 0.02], [0.07, 0.014, 0.12], [0, 0.4, 0]).rod(0x5fa24b, [0.0, 0.075, 0.07], [0.0, 0.082, 0.07], 0.03, 12).rod(0xf07a30, [0.1, 0.07, 0.12], [0.16, 0.02, 0.24], 0.008, 5); return k.mesh(); },
+  news() { const k = new Kit(); k.box(0xe6e2d6, [0, 0.012, 0], [0.42, 0.02, 0.3]).box(0xdad5c7, [0.03, 0.03, 0.02], [0.4, 0.014, 0.28], [0, 0.18, 0.03]).box(0xb8322b, [-0.0, 0.0385, -0.085], [0.3, 0.003, 0.045], [0, 0.18, 0.03]); for (let i = 0; i < 5; i++) k.box(0x85817a, [0.04, 0.0385, -0.03 + i * 0.032], [0.3 - (i % 2) * 0.05, 0.003, 0.012], [0, 0.18, 0.03]); return k.mesh(); },
+  can() { const k = new Kit(); k.rod(0x4a2c6b, [-0.09, 0.05, 0], [0.09, 0.05, 0], 0.05, 16).rod(0xf2c33c, [-0.03, 0.05, 0], [0.03, 0.05, 0], 0.0508, 16).rod(0xc8cdd0, [-0.1, 0.05, 0], [-0.09, 0.05, 0], 0.04, 16, 0.05).rod(0xc8cdd0, [0.09, 0.05, 0], [0.1, 0.05, 0], 0.05, 16, 0.042); return k.mesh(); },
+  toto() { const k = new Kit(); k.box(0xf5f1e4, [0, 0.008, 0], [0.24, 0.005, 0.14], [0.03, 0.3, 0]).box(0xd2342c, [-0.02, 0.0115, -0.045], [0.2, 0.004, 0.03], [0.03, 0.3, 0]); for (let i = 0; i < 6; i++) k.ball(0x2f6db0, [-0.075 + i * 0.031, 0.012, 0.02 - i * 0.009], [0.011, 0.003, 0.011], 8); return k.mesh(); },
+  sack() { const k = new Kit(), b = 0x23262b; k.rod(b, [0, -0.4, 0], [0, -0.05, 0], 0.17, 9, 0.03).ball(b, [0, -0.43, 0], [0.175, 0.13, 0.15], 9).ball(0x2b2f35, [0.08, -0.47, 0.05], [0.1, 0.1, 0.1], 7).ball(0x2b2f35, [-0.07, -0.46, -0.05], [0.11, 0.12, 0.1], 7).ball(0x1c1f23, [-0.06, -0.33, 0.07], [0.06, 0.1, 0.05], 6).rod(b, [0, -0.03, 0], [0, 0.04, 0], 0.026, 9, 0.06); return k.mesh(); },
 };
 
 /** Something hanging from the captain's right hand, swinging with the steps. */

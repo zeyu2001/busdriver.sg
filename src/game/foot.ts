@@ -42,21 +42,23 @@ export function createFoot(g: Game): FootMore {
     for (let i = 0; i < spots.length; i += 2) { bus.toWorld(spots[i], 0, spots[i + 1], v); if (!free(g, v.x, v.z, bus.y + 0.1, 0.34)) continue; if (g.traffic.cars.some((c) => { const dx = v.x - c.x, dz = v.z - c.z, s = Math.sin(c.heading), k = Math.cos(c.heading); return Math.abs(k * dx - s * dz) < c.h.width / 2 + 0.45 && Math.abs(s * dx + k * dz) < c.h.length / 2 + 0.45; })) continue; outX = v.x; outZ = v.z; outY = floor(g, v.x, v.z, bus.y + 0.1); return true; }
     const q = freeNear(g, bus.x, bus.z, bus.y + 0.1, 0.34, 16, true, (x, z) => { bus.toLocal(x, z, loc); return Math.abs(loc.x) > hw + 0.4 || loc.z > zf + 0.4 || loc.z < zr - 0.4; }); if (!q) return false; outX = q.x; outZ = q.z; outY = floor(g, q.x, q.z, bus.y + 0.1); return true;
   }
-  function avatar() { if (me.handle) return; const h = g.crowd.spawn('captain', 7); if (h) { me.handle = h; h.visible = true; } }
+  let vest = false, serving = false;
+  function avatar() { if (me.handle) return; const h = g.crowd.spawn('captain', vest ? 8 : 7); if (h) { me.handle = h; h.visible = true; } }
   function exit() {
     if (state !== 'bus' || g.mode !== 'drive' || bus.hold || Math.abs(bus.speed) > 0.8) return; if (!outside()) { g.hud.toast('No space to get off', 'Move the bus a little', 'info'); return; }
     state = 'opening'; t = 0; bus.doorsWant = true; bus.indicator = 0;
   }
+  function serve(): boolean { if (state !== 'bus' || !errands.room()) return false; exit(); return (vest = serving = (state as State) === 'opening'); }
   function stepOut() {
     back = g.view === 'cockpit' ? 'cockpit' : 'chase'; bus.toWorld(bus.spec.width / 2 - 0.15, 0, bus.model.doorOut.front.z, v); me.x = v.x; me.z = v.z; me.y = bus.y + 0.22; me.heading = wrap(bus.heading - 0.35); me.speed = 0; me.onGround = true; avatar(); state = 'out'; t = 0; tries = 0; blocking = calls = 0;
     g.view = 'walk'; setMode('walk'); g.events.emit('bus:exit', {}); if (!g.save.stats.walked) { g.save.stats.walked = 1; g.say('boss_walk', 'boss'); } hazard = true;
   }
   function enter() { if (state !== 'walk' || walk.down) return; state = 'boarding'; t = 0; town.order = null; bus.doorsWant = true; }
   function aboard() {
-    if (me.handle) { g.crowd.free(me.handle); me.handle = null; } me.speed = 0; state = 'bus'; still = 0; hazard = false; if (g.pax.done) bus.doorsWant = false; g.view = back; setMode('drive'); g.events.emit('bus:enter', {}); drop();
+    vest = serving = false; if (me.handle) { g.crowd.free(me.handle); me.handle = null; } me.speed = 0; state = 'bus'; still = 0; hazard = false; if (g.pax.done) bus.doorsWant = false; g.view = back; setMode('drive'); g.events.emit('bus:enter', {}); drop();
   }
   /** The menus can put the player back in the bus at any time (new route, title screen). */
-  function leftBehind() { if (me.handle) { g.crowd.free(me.handle); me.handle = null; } state = 'bus'; hazard = false; still = 0; seat = null; town.order = null; errands.drop(true); endPerk(); drop(); }
+  function leftBehind() { vest = serving = false; if (me.handle) { g.crowd.free(me.handle); me.handle = null; } state = 'bus'; hazard = false; still = 0; seat = null; town.order = null; errands.drop(true); endPerk(); drop(); }
   const drop = () => { best = null; api.near = null; };
 
   // ---------------------------------------------------------------- sitting, patting
@@ -73,7 +75,7 @@ export function createFoot(g: Game): FootMore {
 
   // ---------------------------------------------------------------- what is near
   function choose() {
-    uses.length = 0; bus.toWorld(bus.spec.width / 2 + 0.7, 0, bus.model.doorOut.front.z, v); DOOR.x = v.x; DOOR.z = v.z; DOOR.y = bus.y; DOOR.act = enter; if (Math.abs(bus.y - me.y) < 2) uses.push(DOOR); town.uses(uses); errands.uses(uses);
+    uses.length = 0; bus.toWorld(bus.spec.width / 2 + 0.7, 0, bus.model.doorOut.front.z, v); DOOR.x = v.x; DOOR.z = v.z; DOOR.y = bus.y; DOOR.act = enter; DOOR.text = errands.active === 'order' ? 'Run away in the bus' : 'Drive the bus'; if (Math.abs(bus.y - me.y) < 2) uses.push(DOOR); town.uses(uses); errands.uses(uses);
     let b: Use | null = null, bd = 1e9; for (const u of uses) { const d = Math.hypot(u.x - me.x, u.z - me.z), keep = u === best ? 0.4 : 0; if (d > u.r + keep || Math.abs(u.y - me.y) > 2.2) continue; const w = d - Math.min(keep, 0.12) - (u.first ?? 0); if (w < bd) { bd = w; b = u; } }
     // round the back of a parked bus the door is far: any side of the bus will do
     if (!b) { bus.toLocal(me.x, me.z, loc); const S = bus.spec, hw = S.width / 2, zf = S.wheelbase / 2 + S.frontOverhang; if (Math.abs(bus.y - me.y) < 2 && loc.x > 0 && loc.x < hw + 1.2 && loc.z < zf && loc.z > 0) b = DOOR; }
@@ -106,6 +108,7 @@ export function createFoot(g: Game): FootMore {
     else if (state === 'sit') { sitting(dt); label(state === 'sit' && sat > 0.8 ? STAND : null); }
     else if (state === 'pat') { t += dt; const h = Math.atan2(outX - me.x, outZ - me.z); me.heading = wrap(me.heading + wrap(h - me.heading) * (1 - Math.exp(-9 * dt))); me.speed = 0; kneel = clamp(Math.min(t * 3, (3.2 - t) * 3), 0, 1); if (t > 1 && t - dt <= 1) g.points(5, 'Meow', { x: outX, y: me.y + 0.8, z: outZ }); if (t > 3.2) { state = 'walk'; kneel = 0; } api.near = null; }
     else {
+      if (serving) { serving = false; errands.order(); }
       still = false; const I = g.input, o = town.order; let mx = I.moveX, my = I.moveY;
       if (o) { const side = Math.abs(mx) > 0.55 ? Math.sign(mx) : 0; if (side && !moveWas) town.turn(side); moveWas = side; const d = DRINKS[o.i]; ORDER.text = `‹ ${d.name}, $${d.price.toFixed(2)} ›`; label(ORDER); if (Math.abs(my) < 0.3) leave = true; if ((leave && Math.abs(my) > 0.55 && !side) || Math.hypot(me.x - o.spot.use.x, me.z - o.spot.use.z) > 2.4) { town.order = null; pickT = 0.5; api.near = null; } } else leave = false; if (o) {  mx = my = 0; me.heading = wrap(me.heading + wrap(o.spot.h + Math.PI - me.heading) * (1 - Math.exp(-8 * dt))); }
       const yaw = camYaw(), s = Math.sin(yaw), c = Math.cos(yaw); walk.step(dt, s * my - c * mx, c * my + s * mx, I.run, !o && I.pressed('jump')); if (!me.onGround) errands.jolt(dt * 4);
@@ -124,12 +127,12 @@ export function createFoot(g: Game): FootMore {
 
   /** A bus left on the road: people are patient for forty seconds. */
   function parked(dt: number) {
-    bus.toWorld(0, 0, 0, v); if (g.world.surface(v.x, v.z, bus.y) !== 'road' || g.world.stops.some((s) => Math.abs(s.bx - bus.x) < 9 && Math.abs(s.bz - bus.z) < 9)) { blocking = 0; return; }
+    bus.toWorld(0, 0, 0, v); if (g.world.surface(v.x, v.z, bus.y) !== 'road' || errands.active === 'order' || g.world.stops.some((s) => Math.abs(s.bx - bus.x) < 9 && Math.abs(s.bz - bus.z) < 9)) { blocking = 0; return; }
     blocking += dt; if (blocking < 40 + calls * 60 || calls >= 4) return; bus.toWorld(1.6, 0, -9, v); v.y = me.y; g.audio?.at('car_horn', v.x, bus.y + 1, v.z); speak(g, 'uncle', CALLS[calls % CALLS.length], Math.hypot(v.x - me.x, v.z - me.z) < 60 ? v : undefined); g.law.add(0.15 + 0.05 * calls, 'Bus left on the road'); calls++;
   }
 
   const api: FootMore = {
-    near: null, exit, enter, blips: errands.blips, town, errands, get state() { return state; }, get stuck() { return walk.stuck; }, get why() { return walk.why; },
+    near: null, exit, enter, serve, blips: errands.blips, town, errands, get state() { return state; }, get stuck() { return walk.stuck; }, get why() { return walk.why; },
     update(dt) {
       if (g.view !== 'walk' && state !== 'bus' && state !== 'opening') leftBehind();
       if (g.view === 'walk') onFoot(dt); else driving(dt); if (hazard) { hazards(); if (g.view === 'walk') parked(dt); }

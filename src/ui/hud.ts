@@ -23,6 +23,8 @@ export interface Hud {
   popScore(text: string, tone: 'good' | 'bad'): void;
   /** Speech bubble at a screen point in css pixels. Call every frame; it fades when you stop. */
   bubble(id: string, text: string, sx: number, sy: number, scale: number): void;
+  /** Auntie Mei's card with two things to choose from: a tap, or the keys 1 and 2. null puts it away. The caller counts the seconds. */
+  choice(o: { text: string; items: { text: string; note: string }[]; secs: number; pick(i: number): void } | null): void;
   flash(kind: 'damage' | 'photo' | 'thunder'): void;
   /** A photo comes out as a print for a few seconds. stars: 0 to 3, -1 = from a speed camera. */
   print(url: string, title: string, note: string, stars: number): void;
@@ -66,6 +68,7 @@ export function createHud(root: HTMLElement, world: World, events: EventBus, inp
 <div class="read"><b class="m"></b><span class="say"></span><i class="hold"><i></i></i></div></section>
 <div class="prompt"><span class="k"></span><span class="t"></span></div>
 <div class="hint" role="status"><div class="av">${MEI}</div><div class="bd"><small>Auntie Mei</small><p></p></div><div class="ks"></div></div>
+<div class="choice" role="group" aria-label="Pick a job"><div class="av">${MEI}</div><p></p><div class="opts"></div><i class="left"></i></div>
 <div class="arrow"><i><svg viewBox="0 0 24 24"><path d="M12 2l8.5 17.5L12 15.5 3.5 19.5z" fill="currentColor"/></svg></i><span><b></b><small></small></span></div>
 <figure class="print" aria-live="polite"><img alt=""><figcaption><b></b><small></small></figcaption></figure><div class="pops"></div><div class="subs" aria-live="polite"></div>`);
   root.appendChild(el);
@@ -110,9 +113,17 @@ export function createHud(root: HTMLElement, world: World, events: EventBus, inp
   function stepHints(dt: number) {
     for (let i = queue.length - 1; i >= 0; i--) if ((queue[i].age += dt) > 25 && !queue[i].sticky) queue.splice(i, 1);
     if (cur) { cur.age += dt; if (hintDev !== input.device) drawHint(); if (!cur.sticky && cur.age > life(cur)) endHint(); }
-    else if (gap > 0) gap -= dt; else if (queue.length) { cur = queue.shift()!; cur.age = 0; drawHint(); hint.dataset.in = '1'; el.dataset.hint = '1'; }
+    else if (gap > 0) gap -= dt; else if (queue.length && !picked) { cur = queue.shift()!; cur.age = 0; drawHint(); hint.dataset.in = '1'; el.dataset.hint = '1'; }
   }
   const endHint = () => { cur = null; gap = 0.45; delete hint.dataset.in; delete el.dataset.hint; };
+
+  // ---- the card with two jobs
+  const card = $('.choice'); let picked: ((i: number) => void) | null = null;
+  function choice(o: Parameters<Hud['choice']>[0]) {
+    picked = o?.pick ?? null; card.toggleAttribute('data-in', !!o); el.toggleAttribute('data-choice', !!o); if (!o) return; card.querySelector('p')!.textContent = o.text; const box = card.querySelector('.opts')!; box.textContent = '';
+    o.items.forEach((q, i) => { const b = h('button', '', `<kbd class="ns-key"><span>${i + 1}</span></kbd><span><b>${esc(q.text)}</b><small>${esc(q.note)}</small></span>`, box as HTMLElement); b.addEventListener('pointerdown', (e) => { e.preventDefault(); picked?.(i); }); }); const bar = card.querySelector<HTMLElement>('.left')!; bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = `ns-left ${o.secs}s linear both`;
+  }
+  addEventListener('keydown', (e) => { const i = ['Digit1', 'Digit2', 'Numpad1', 'Numpad2'].indexOf(e.code); if (i < 0 || e.repeat || !picked || !visible || last?.mode !== 'drive') return; picked(i % 2); });
 
   // ---- subtitles, toasts, pops
   const lines: { el: HTMLElement; left: number }[] = [];
@@ -148,7 +159,7 @@ export function createHud(root: HTMLElement, world: World, events: EventBus, inp
   events.on('money', (e) => { if (Math.abs(e.delta) >= 0.01) tag(deltas, `<b>${e.delta > 0 ? '+' : ''}${money(e.delta)}</b> ${esc(e.why)}`, e.delta > 0 ? 'good' : 'bad'); });
   events.on('score', (e) => popScore(`${e.points > 0 ? '+' : ''}${e.points} ${e.why}`, e.points >= 0 ? 'good' : 'bad'));
   events.on('district', () => replay(whereEl, 'fresh'));
-  events.on('stop:arrive', (e) => { const [a, b] = GRADE[e.grade]; stamp.dataset.g = e.grade; stamp.firstElementChild!.textContent = a; stamp.lastElementChild!.textContent = `${b}, ${metres(Math.abs(e.offset))} from the mark`; replay(stamp, 'hit'); });
+  events.on('stop:arrive', (e) => { const [a, b] = GRADE[e.grade]; stamp.dataset.g = e.grade; stamp.firstElementChild!.textContent = a; stamp.lastElementChild!.textContent = e.why ? `${b}. ${e.why}` : b; replay(stamp, 'hit'); });
   events.on('stop:missed', (e) => toast('Missed a stop', stopName(e.stop.name), 'bad'));
   events.on('offence', (e) => e.kind !== 'speeding' /* that one comes with a photo */ && toast(OFFENCE[e.kind], e.fine ? `${money(e.fine)} fine` : 'Don\'t do that again', 'bad'));
   events.on('thunder', (e) => { if (e.dist < 2500) flash('thunder'); });
@@ -206,7 +217,7 @@ export function createHud(root: HTMLElement, world: World, events: EventBus, inp
       const at = `translate(${Math.round(sx * 2) / 2}px,${Math.round(sy * 2) / 2}px) scale(${clamp(scale, 0.55, 1.4).toFixed(2)})`; if (at !== b.at) { b.at = at; b.el.style.transform = at; }
     },
     setVisible(on) { visible = on; el.toggleAttribute('data-off', !on); if (!on) full.hide(); },
-    setBlips(b) { blips = b.slice(); merge(); }, setGround: (c) => dir.setGround(c), map: openMap, get mapOpen() { return full.open; },
+    setBlips(b) { blips = b.slice(); merge(); }, setGround: (c) => dir.setGround(c), map: openMap, choice, get mapOpen() { return full.open; },
     configure(o) { if (o.subtitles !== undefined) { subtitles = o.subtitles; if (!subtitles) { subs.replaceChildren(); lines.length = 0; lift(); } } },
   };
 }
