@@ -9,7 +9,7 @@ import { onErrand, tell } from './perks';
 import type { Line } from './line';
 import { dangle, mark, thing, type ThingId } from './things';
 import type { Town } from './town';
-import { NAME, VOICE, aside, bubble, face, floor, free, newHit, onRing, push, recorded, ringAt, speak, walkable, type P2, type Use } from './util';
+import { NAME, VOICE, aside, bubble, face, floor, free, freeNear, newHit, onRing, push, recorded, ringAt, speak, walkable, type P2, type Use } from './util';
 
 export type ErrandId = 'card' | 'trolley' | 'tourist' | 'photo' | 'chope' | 'kopi' | 'lion' | 'umbrella';
 interface Offer { id: ErrandId | 'order'; who: PedKind; seed: number; x: number; z: number; h: number; ring: number; s0: number; s1: number; t: P2; name: string; p: PersonHandle | null; sign: THREE.Sprite | null; use: Use; age: number }
@@ -19,7 +19,7 @@ export interface Errands {
   uses(out: Use[]): void; look(): void; update(dt: number): void; blips: Blip[]; readonly active: ErrandId | 'order' | null;
   /** The captain fell over or jumped: bad for anything carried. */ jolt(k: number): void;
   drop(quiet?: boolean): void;
-  /** Corrective Work Order: litter to pick up beside the bus. Is there room for it; and off it goes. */ room(): boolean; order(): boolean;
+  /** Corrective Work Order: litter to pick up beside the bus. Is there room for it; and off it goes. */ room(from: P2): boolean; order(): boolean;
   /** For tests: make this one now, near the captain. */ force(id: ErrandId): Offer | null; readonly offers: Offer[]; /** what the current one wants right now */ readonly goal: Objective | null;
 }
 const hit = newHit();
@@ -94,15 +94,41 @@ export function createErrands(g: Game, town: Town, line: Line): Errands {
   // ---------------------------------------------------------------- no money for the summons: an orange vest and six pieces of litter
   const LITTER: [ThingId, string][] = [['tea', 'Bubble tea, half full'], ['can', 'Grass jelly can'], ['packet', 'Chicken rice box'], ['news', 'Yesterday\'s newspaper'], ['tissue', 'Somebody\'s chope tissue'], ['toto', 'Toto ticket, one number short']];
   const REMARK: Partial<Record<PedKind, string>> = { uncle: 'You miss one. There. No, there.', auntie: 'Aiyo, captain. What did you do?', pakcik: 'Last time I also kena. Very healthy.', makcik: 'Kesian. Drink some water, captain.', anneh: 'Good work, boss. Slowly, slowly.', akka: 'Somebody give this captain a medal.', student_m: 'Is that our bus captain? Wait, I film.', student_f: 'Orange is so your colour, captain!', nsf: 'Sign extra also ah, captain?', office_m: 'So who is driving the bus?', office_f: 'Finally, somebody cleans this place.', tourist: 'What lovely volunteers they have here!', rider: 'Eh, my cup is there also. Thanks ah!', worker: 'Boss, that one my job.', kid: 'Mummy, why is the bus driver orange?' };
-  function litter() {
+  /** Can somebody get there: straight, or with one step to the side round a post? Never through the own bus. */
+  const reach = (a: P2, t: P2) => { const d = gap(a, t) || 1, sx = (t.z - a.z) / d, sz = -(t.x - a.x) / d; for (const k of [0, 0.9, -0.9, 2, -2]) { if (!k) { if (path(a, t)) return true; continue; } for (const u of [0.5, 0.25, 0.75]) { const m = { x: a.x + (t.x - a.x) * u + sx * k, z: a.z + (t.z - a.z) * u + sz * k }; if (path(a, m) && path(m, t)) return true; } } return false; };
+  const path = (a: P2, t: P2) => { if (!g.world.clear(a.x, a.z, t.x, t.z)) return false; const S = g.bus.spec, d = gap(a, t), n = Math.ceil(d / 0.45), q = { x: 0, z: 0 }; for (let i = 1; i <= n; i++) { const x = a.x + ((t.x - a.x) * i) / n, z = a.z + ((t.z - a.z) * i) / n; if (!free(g, x, z, 0.15, 0.26)) return false; g.bus.toLocal(x, z, q); if (Math.abs(q.x) < S.width / 2 + 0.2 && q.z < S.wheelbase / 2 + S.frontOverhang + 0.2 && q.z > -S.wheelbase / 2 - S.rearOverhang - 0.2) return false; } return true; };
+  // the other punishment: the bus itself. Dirt on the door side, the back and the front, wherever somebody can stand and get to
+  interface Dirt { x: number; z: number; mx: number; mz: number; y: number; h: number }
+  function wash(from: P2): Dirt[] | null {
+    const b = g.bus, S = b.spec, hw = S.width / 2, zf = S.wheelbase / 2 + S.frontOverhang, zr = -S.wheelbase / 2 - S.rearOverhang, w = new THREE.Vector3(), doors = [b.model.doorOut.front.z, b.model.doorOut.rear?.z ?? 99], l: Dirt[] = [], at = (lx: number, lz: number, ox: number, oz: number, y: number) => { b.toWorld(lx + ox * 0.72, 0, lz + oz * 0.72, w); const x = w.x, z = w.z; b.toWorld(lx + ox * 0.015, y, lz + oz * 0.015, w); return { x, z, mx: w.x, mz: w.z, y: w.y, h: b.heading + Math.atan2(ox, oz) }; };
+    const side: Dirt[] = []; for (let z = zf - 0.9, k = 0; z > zr + 0.8; z -= 0.6) { if (doors.some((d) => Math.abs(d - z) < 1.15)) continue; const q = at(hw, z, 1, 0, [0.75, 1.5, 1.05][k % 3]); if (!free(g, q.x, q.z, 0.15, 0.28)) continue; side.push(q); z -= 1.3; k++; }
+    let p = from; const go = (q: Dirt) => { if (reach(p, q)) { l.push(q); p = q; return true; } return false; }; const front = at(-0.35, zf, 0, 1, 0.8), nose = at(hw, zf, 1, 1, 0.8); if (reach(from, nose) && reach(nose, front) && reach(front, nose)) l.push(front);
+    for (const q of side) go(q); const back = at(0.4, zr, 0, -1, 1.1), tail = at(hw, zr, 1, -1, 0.8); if (l.length && reach(p, tail) && reach(tail, back)) l.push(back); return l.length >= 4 ? l.slice(0, 6) : null;
+  }
+  function litter(feet: P2) {
     const b = g.bus, w = new THREE.Vector3(); b.toWorld(b.spec.width / 2 + 1, 0, b.model.doorOut.front.z, w); const r = onRing(g, w.x, w.z); if (!r || r.d > 14) return null; const R = g.world.rings[r.ring];
     for (const gap of [6, 4.6]) for (const from of [4, 10, 17]) for (const dir of [1, -1]) {
       const at = (k: number) => r.s + dir * (from + k * gap), a = r.s, z = at(5); if (R.closed ? Math.abs(z - a) > R.len * 0.8 : Math.min(a, z) < 1 || Math.max(a, z) > R.len - 1) continue; if (!walkable(g, r.ring, a, z)) continue;
-      const l = LITTER.map((_, k) => aside(g, r.ring, at(k), 0.35, k % 2 ? 0.9 : 0.15)), c = aside(g, r.ring, r.s + dir * (from - 2.2), 0.4, 0.9); if (c && l.every((q) => q)) return { l: l as P2[], c, ring: r.ring, s0: a, s1: z };
+      const l = LITTER.map((_, k) => aside(g, r.ring, at(k), 0.35, k % 2 ? 0.9 : 0.15)), c = aside(g, r.ring, r.s + dir * (from - 2.2), 0.4, 0.9); if (c && l.every((q) => q) && (reach(feet, c) || reach(feet, l[0]!))) return { l: l as P2[], c, ring: r.ring, s0: a, s1: z };
     } return null;
   }
+  let orders = 0;
+  const SCRUB = ['Boss, my car also dirty. Can?', 'Wah, this bus is green under there?', 'Captain, you miss one spot. At the back.', 'I thought the rain wash the bus.', 'So shiny! I can see my pimple.'];
+  function scrub(L: Dirt[]): boolean {
+    const b = g.bus, w = new THREE.Vector3(); b.toWorld(b.spec.width / 2 + 2, 0, b.model.doorOut.front.z + 2.2, w); const c = freeNear(g, w.x, w.z, 0.15, 0.4, 5, true, (x, z) => { const q = { x: 0, z: 0 }; b.toLocal(x, z, q); return q.x > b.spec.width / 2 + 1.3 && L.every((d) => Math.hypot(d.x - x, d.z - z) > 1); }) ?? { x: w.x, z: w.z }, cop = person('police', c.x, c.z, b.heading - Math.PI / 2); if (!cop) return false;
+    cur = { id: 'order', who: 'police', seed: 0, x: c.x, z: c.z, h: cop.heading, ring: -1, s0: 0, s1: 0, t: L[0], name: 'the bus', p: cop, sign: null, use: use(me, '', () => {}), age: 0 };
+    const l = L.map((q, i) => { const m = prop('mud', q.mx, q.y, q.mz); m.rotation.set(0, q.h, 0); m.scale.set(i % 2 ? -1 : 1, 0.85 + (i % 3) * 0.15, 1); return { ...q, m, s: m.scale.clone(), left: 1, on: false }; }); let n = 0, hush = 6; const met = new Set<PersonHandle>();
+    g.audio?.play('objective'); say(cop, 'No money, never mind. This bus so dirty, I cannot read the number. You wash.');
+    const j: Job = { use: null, tick(dt) {
+      if (g.view !== 'walk') { say(cop, 'Eh! Captain! Not finished yet!'); g.law.add(1.5, 'Ran away from the washing'); g.hud.toast('You ran away', 'He can read the number now', 'bad'); finish(); return; }
+      let t: (typeof l)[number] | null = null, bd = 1e9; for (const q of l) { if (q.on && q.left > 0) { q.left = Math.max(0, q.left - dt / 0.9); const k = 0.25 + 0.75 * q.left; q.m.scale.set(q.s.x * k, q.s.y * k, 1); q.m.position.y = q.y + Math.sin(q.left * 26) * 0.05; if (!q.left) { q.m.visible = false; n++; g.audio?.play('collect'); g.points(10, 'Shiny', { x: q.mx, y: q.y + 0.4, z: q.mz }); if (n === 3) { hush = 4; say(cop, 'Oh, so it is a bus.'); } } } if (!q.on) { const d = gap(q, me); if (d < bd) { bd = d; t = q; } } }
+      if (n === l.length) { cop.anim = 'wave'; say(cop, 'Now I can read it. Next time I also can find you.'); g.law.add(-5, 'You washed the bus'); g.points(120, 'Clean bus', { x: me.x, y: me.y + 2, z: me.z }); g.money(2, 'Tip for the shine'); g.hud.toast('Work order done', 'An uncle gave you two dollars for the shine', 'good'); finish(); return; }
+      if (t) { const q = t; goal('Wash the bus', q, `${n} of ${l.length}`); j.use = use(q, 'Scrub', () => { q.on = true; j.use = null; me.heading = wrap(q.h + Math.PI); g.audio?.play('ui_tick'); }, 1.25); } else j.use = null;
+      if ((hush -= dt) > 0) return; hush = 0.4; const w = g.peds.near(me.x, me.z, 6); if (!w || w === cop || met.has(w)) return; met.add(w); hush = 6; say(w, SCRUB[(met.size - 1) % SCRUB.length]);
+    } }; job = j; look(); return true;
+  }
   function order(): boolean {
-    errands.drop(true); const L = litter(); if (!L) return false; const cop = person('police', L.c.x, L.c.z, L.c.h); if (!cop) return false;
+    errands.drop(true); const from = { x: me.x, z: me.z }, W = wash(from), L = orders % 2 && W ? null : litter(from); if (!L) { if (!W || !scrub(W)) return false; orders++; return true; } orders++; const cop = person('police', L.c.x, L.c.z, L.c.h); if (!cop) return false;
     cur = { id: 'order', who: 'police', seed: 0, x: L.c.x, z: L.c.z, h: L.c.h, ring: L.ring, s0: L.s0, s1: L.s1, t: L.l[0], name: 'the litter', p: cop, sign: null, use: use(me, '', () => {}), age: 0 };
     const l = L.l.map((q, i) => ({ x: q.x, z: q.z, name: LITTER[i][1], m: prop(LITTER[i][0], q.x, floor(g, q.x, q.z, 0.15) + 0.005, q.z), got: false })), sack = prop('sack', me.x, me.y, me.z), met = new Set<PersonHandle>(); l.forEach((q, i) => { q.m.rotation.y = i * 2.1; }); let n = 0, hush = 5;
     g.audio?.play('objective'); say(cop, 'No money, never mind. Vest on, bag in hand. Six pieces of litter, then you can go.');
@@ -156,7 +182,7 @@ export function createErrands(g: Game, town: Town, line: Line): Errands {
   const errands: Errands = {
     blips, offers, get active() { return cur?.id ?? null; }, get goal() { return mine; },
     uses(out) { if (job) { if (job.use) out.push(job.use); } else for (const o of offers) if (o.p) out.push(o.use); },
-    look, order, room: () => !!litter(),
+    look, order, room: (from) => !!litter(from) || !!wash(from),
     update(dt) {
       if (job) { job.tick(dt); if (cur?.p && cur.p.anim !== 'walk' && cur.p.anim !== 'run' && cur.id !== 'photo' && near(cur.p, 9)) face(cur.p, me.x, me.z, dt); }
       for (const o of offers) if (o.p && o !== cur) { const p = o.p, d = Math.hypot(p.x - g.px, p.z - g.pz), show = !job && g.view === 'walk'; p.anim = d < 26 && d > 3 && !job ? 'wave' : 'idle'; if (d < 12) face(p, g.px, g.pz, dt); if (show && d < 12) bubble(g, 'offer' + o.id, p, DEFS[o.id as ErrandId].call); if (o.sign) { const c = Math.hypot(p.x - g.camera.position.x, p.z - g.camera.position.z), k = clamp(c * 0.034, 0.42, 2.1); o.sign.visible = !job && d >= 12 && (g.view === 'walk' || !g.shift.route); o.sign.scale.set(k, k, 1); o.sign.position.set(p.x, p.y + p.height * p.scale + 0.12 + 0.05 * Math.sin(g.time * 3), p.z); } }

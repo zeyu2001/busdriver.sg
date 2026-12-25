@@ -29,7 +29,7 @@ export interface MenuData {
   onRoute(id: string): void; onBuy(i: ShopItem): void; onEquip(i: ShopItem): void; onTry?(i: ShopItem): void; onSettings(s: SaveData['settings']): void;
 }
 export interface TitleOptions { save: SaveData; onContinue(): void; onRoute(id: string): void; onFree(): void; /** A service was touched: show it. */ onPick?(id: string): void; /** The service in the picture behind the menu. */ now?(): RouteDef | null; next?: RouteDef; /** a shift that was put away half way */ going?: { route: RouteDef; stop: string } }
-export interface PauseOptions { onResume(): void; onRestart?(): void; onRoute(id: string): void; onQuit(): void; note?: string }
+export interface PauseOptions { onResume(): void; onRestart?(): void; onRoute(id: string): void; onQuit(): void; note?: string; /** The captain is on foot. */ walk?: boolean }
 export interface Menus {
   setData(d: MenuData): void;
   /** The picture behind the title went on to this service. */ tour(r: RouteDef): void; /** Hands are on the menu: leave it as it is. */ readonly busy: boolean;
@@ -109,7 +109,7 @@ export function createMenus(root: HTMLElement, events: EventBus, input: Input): 
 
   function pause(o: PauseOptions) {
     lastPause = o; pick = o.onRoute; const again = { onBack: () => pause(o) };
-    show('pause', 'pause', `<div class="card"><h1>Paused</h1>${o.note ? `<p>${esc(o.note)}</p>` : ''}<button class="sign" data-first data-a="resume"><span class="tx"><b>Back to the bus</b></span></button><nav>${o.onRestart ? quiet('restart', 'wheel', 'Restart route') : ''}${data ? quiet('routes', 'pin', o.onRestart ? 'Change route' : 'Pick a route') + quiet('album', 'photo', 'Album') + quiet('settings', 'lights', 'Settings') : ''}${quiet('quit', 'door', 'End shift')}</nav></div>`, o.onResume);
+    show('pause', 'pause', `<div class="card"><h1>Paused</h1>${o.note ? `<p>${esc(o.note)}</p>` : ''}<button class="sign" data-first data-a="resume"><span class="tx"><b>${o.walk ? 'Carry on walking' : 'Back to the bus'}</b></span></button><nav>${o.onRestart ? quiet('restart', 'wheel', 'Restart route') : ''}${data ? quiet('routes', 'pin', o.onRestart ? 'Change route' : 'Pick a route') + quiet('album', 'photo', 'Album') + quiet('settings', 'lights', 'Settings') : ''}${quiet('quit', 'door', o.onRestart ? 'End shift' : 'Main menu')}</nav></div>`, o.onResume);
     on('[data-a]', () => o.onResume()); on('[data-go]', (b) => { const g = b.dataset.go; if (g === 'restart') o.onRestart!(); else if (g === 'quit') o.onQuit(); else if (g === 'routes') routes(again); else if (g === 'album') album(again); else settings(again); }); focus();
   }
 

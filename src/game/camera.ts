@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, damp, wrap } from '../core/shared';
 import { COCKPIT_PITCH } from '../actors/cockpit';
 import type { Game } from './api';
+import { uSee } from '../world/flora/material';
 
 export interface Cam { update(dt: number): void; shake(k: number): void; glance(x: number, y: number, z: number, s: number): void; /** On foot: turn there while nobody looks around. */ face(x: number, z: number): void; /** Jump, do not glide. */ snap(): void; /** Seconds of the opening flight left; the game waits for it. */ fly(seconds: number): void; readonly flying: boolean; yaw: number; reverse: boolean; /** Test tools: look from the first three numbers at the next three, fov. */ fix: number[] | null }
 export function createCam(g: Game): Cam {
@@ -62,6 +63,7 @@ export function createCam(g: Game): Cam {
         if (sh > 0.001) { cam.position.x += (Math.random() - 0.5) * sh * 0.9; cam.position.y += (Math.random() - 0.5) * sh * 0.7; cam.rotateZ((Math.random() - 0.5) * sh * 0.05); }
       }
       if (flyT > 0) { flyT = Math.max(0, flyT - dt); const u = 1 - flyT / flyN, k = u * u * (3 - 2 * u), kk = k * k * (3 - 2 * k); wantP.copy(cam.position); cam.getWorldDirection(wantA).multiplyScalar(30).add(wantP); cam.position.lerpVectors(flyP, wantP, kk); cam.position.y += Math.sin(kk * Math.PI) * 8; t0.lerpVectors(flyA, wantA, Math.min(1, kk * 1.6)); cam.lookAt(t0); }
+      const see = g.view === 'chase' && g.mode === 'drive' && flyT <= 0; if (see) { cam.updateMatrixWorld(); a3.set(b.x, b.y + 1.5, b.z).applyMatrix4(cam.matrixWorldInverse); uSee.value.set(a3.x, a3.y, a3.z, 1); } else uSee.value.w = 0;
       if (Math.abs(cam.fov - fov) > 0.02) { cam.fov = fov; cam.updateProjectionMatrix(); }
     },
   };

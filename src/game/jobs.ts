@@ -14,7 +14,7 @@ const SIGN: Record<Kind, string> = { charter: 'Charter', lost: 'Finding ah ma', 
 const FIRST = 8, NEXT = [25, 38], BREATHER = [32, 46], ANSWER = 17; // seconds until the first call, after an offer nobody wanted, and after a job; seconds to pick one of two
 const CARD: Record<Kind, [string, string]> = { charter: ['Private charter', 'Up to $18'], lost: ['Find a lost ah ma', 'Up to $16'], race: ['Race Uncle Seng', '$18'], tour: ['City tour', 'Up to $18'], express: ['Rush some food', 'Up to $20'] };
 const HELLO = 'No timetable today, captain. People call me for small jobs. Which one you want?', ASK = ['Two people on the line. Which one you want?', 'Phone ringing nonstop. You pick one.', 'Got two jobs. Choose faster, they are waiting.', 'One for you, one for somebody else. You choose first.'], CHOSE = ['You never answer, so I choose for you.', 'So quiet. Okay, auntie decide.'], GONE = 'Aiyo, that one gone already. Take this one.';
-const YES = ['Good, good. I tell them you are coming.', 'Steady. I write your name down. In pen.', 'Okay, the job is yours. Drive like I am watching.'], AWAY = ['Wrong way, captain. Never mind, I give it to somebody else.', 'You go where? Okay, okay. Next time.'];
+const YES = ['Good, good. I tell them you are coming.', 'Steady. I write your name down. In pen.', 'Okay, the job is yours. Drive like I am watching.'], AWAY = ['Wrong way, captain. Never mind, I give it to somebody else.', 'You go where? Okay, okay. Next time.'], LATE = ['So long already, captain. They call one taxi.', 'They cannot wait any more. Never mind, next one.'], NONE_HERE = 'Aiyo, both gone already. Never mind, the phone will ring again.', OFFROAD = 'Got it. Go back to the road first, then I tell you where.';
 
 /** For the testers: the job that runs, and a way to ask for one. */
 export interface JobsPlus extends Jobs { readonly desk: Desk | null; /** The two kinds on the card now. */ readonly asking: Kind[] | null; readonly roads: Roads; /** Seconds to the next call. */ readonly wait: number; /** Call with this kind now. False: no good place for it here. */ force(k: Kind): boolean; /** Drop everything. */ stop(): void; readonly kinds: Kind[]; /** What went wrong while a job was running. */ readonly errors: string[] }
@@ -31,10 +31,10 @@ export function createJobs(g: Game): JobsPlus {
 
   function call(k: Kind): boolean {
     const d = new Desk(g, roads, k), j = DRAW[k](d); if (!j) { d.clear(); return false; }
-    desk = d; job = j; was = k; goal = null; gain = idle = 0; return true;
+    desk = d; job = j; was = k; goal = null; gain = idle = stray = 0; return true;
   }
   // Two kinds on a card. What was picked is taken at once; without an answer she picks, and that one can still be left by driving away.
-  let ask: { l: Kind[]; t: number } | null = null, seek: { l: Kind[]; t: number; mine: boolean; taken?: boolean } | null = null, asked = 0, rolled = 0;
+  let ask: { l: Kind[]; t: number } | null = null, seek: { l: Kind[]; t: number; mine: boolean; taken?: boolean; off?: number } | null = null, asked = 0, stray = 0 /* seconds of a taken job that went into something else: a queue on the way does not count */, rolled = 0;
   const shut = () => { if (ask) g.hud.choice(null); ask = null; };
   function offer() {
     const l = KINDS.filter((k) => k !== was), a = pick(g, l), b = pick(g, l.filter((k) => k !== a)), S = g.save.seng; ask = { l: [a, b], t: 0 }; const first = !g.save.hints['jobs:hello']; if (first) { g.save.hints['jobs:hello'] = 1; g.persist(); }
@@ -42,7 +42,7 @@ export function createJobs(g: Game): JobsPlus {
   }
   /** Look for a place for the picked kind; the streets here may not have one, then further on, then the other kind. */
   function find(dt: number) {
-    const s = seek!; if ((s.t -= dt) > 0) return; if (s.mine && s.l.length === 3) { s.mine = false; s.t = 2.6; s.taken = true; g.events.emit('say', { who: 'boss', line: GONE, from: 'radio' }); return; } s.t = 0.8; const k = s.l.shift(); if (!k) { seek = null; wait = between(NEXT); return; }
+    const s = seek!; if ((s.t -= dt) > 0) return; if (!roads.here() && (s.off ?? 0) < 90) { if (!s.off) g.events.emit('say', { who: 'boss', line: OFFROAD, from: 'radio' }); s.off = (s.off ?? 0) + 1; s.t = 1; return; } if (s.mine && s.l.length === 3) { s.mine = false; s.t = 2.6; s.taken = true; g.events.emit('say', { who: 'boss', line: GONE, from: 'radio' }); return; } s.t = 0.8; const k = s.l.shift(); if (!k) { seek = null; wait = 12; g.events.emit('say', { who: 'boss', line: NONE_HERE, from: 'radio' }); return; }
     if (!call(k)) return; seek = null; if (s.mine || s.taken) { desk!.phase = 'on'; sign(SIGN[k]); }
   }
   /** Places the job sends us to, with the distance at first and the closest so far. Made again when it sends us somewhere else; what was gained by then still counts. */
@@ -52,11 +52,11 @@ export function createJobs(g: Game): JobsPlus {
     if (!d.at || !d.early) return; targets(d); let lost = 1e9, r = 1e9, share = 0; gain = 0; for (const a of aims) { const m = Math.hypot(a.x - g.bus.x, a.z - g.bus.z); a.best = Math.min(a.best, m); r = Math.min(r, m); lost = Math.min(lost, m - a.best); gain = Math.max(gain, a.near - m); share = Math.max(share, 1 - m / a.near); }
     const by = guide.lead?.dist ?? 1e9; road = Math.min(road, by); if (by < 1e9 && !road0) road0 = by; const onWay = by < 1e9 && by < road + 160; // a detour round a one-way street leads away at first: whoever follows the line is not leaving
     if (d.phase === 'offer') { idle += dt * (Math.abs(g.bus.speed) < 0.5 ? 0.4 : 1); if (gain > 80 || share > 0.25 || r < 60 || road0 - road > 120 /* follows the line */) { d.phase = 'on'; sign(SIGN[d.kind]); d.mei(pick(g, YES)); d.hint(''); } else if (idle > 70 || (lost > 220 && !onWay)) { d.mei(job!.no); close(NEXT); } }
-    else if (d.phase === 'on' && ((lost > 320 && !onWay) || d.t > (d.kind === 'lost' ? 900 : 330) /* the ah ma has her own clock */)) { d.mei(pick(g, AWAY)); close(NEXT); }
+    else if (d.phase === 'on') { if (!onWay || Math.abs(g.bus.speed) > 3) stray += dt; if (lost > 320 && !onWay) { d.mei(pick(g, AWAY)); close(NEXT); } else if (stray > (d.kind === 'lost' ? 900 /* the ah ma has her own clock */ : 330)) { d.mei(pick(g, LATE)); close(NEXT); } }
   }
 
   const self: JobsPlus = {
-    blips: [], get way() { return guide.line; }, get lead() { return guide.lead; }, roads, errors, kinds: KINDS, get desk() { return desk; }, get wait() { return wait; }, get busy() { return !!desk || !!ask || !!seek; }, get asking() { return ask?.l ?? null; }, get riders() { let n = 0; if (desk) for (const c of desk.crews) n += c.aboard; return n; }, get cup() { return !!desk?.cup; },
+    blips: [], get way() { return guide.line; }, get lead() { return guide.lead; }, roads, errors, kinds: KINDS, get desk() { return desk; }, get wait() { return wait; }, get busy() { return !!desk || !!ask || !!seek; }, get asking() { return ask?.l ?? null; }, get riders() { let n = 0; if (desk) for (const c of desk.crews) n += c.aboard; return n; }, get cup() { return !!desk?.cup; }, get taken() { return desk?.phase === 'on'; },
     force(k) { if (g.mode !== 'drive' || g.shift.route) return false; wipe(); return call(k); }, stop: wipe,
     update(dt) {
       if (g.mode === 'menu') return; // paused: everything stays as it is

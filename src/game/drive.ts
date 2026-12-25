@@ -13,6 +13,7 @@ const TOP = 160 / 3.6;
 /** km/h at which each gear begins. */
 const GEARS = [0, 13, 26, 40, 57, 78, 104, 135], gearAt = (kmh: number) => Math.min(6, GEARS.findLastIndex((x) => kmh >= x));
 export type Driven = Bus & { update(dt: number): void; glide(x: number, z: number, h: number, v: number, dt: number): void };
+const RIM = 3; // metres between the front of the bus and the end of the map
 export function createBus(g: Game, q: Quality, kind: BusKind): Driven {
   const out = { x: 0, z: 0, nx: 0, nz: 0, hit: null as null | string }, v3 = new THREE.Vector3(), loc = { x: 0, z: 0 };
   let steerIn = 0, pitchV = 0, rollV = 0, heave = 0, heaveV = 0, bodyP = 0, bodyR = 0, accWas = 0, revHold = 0, still = 0, revOk = true, bumpCool = 0, kerbCool = 0, wasL = 0, wasR = 0, shiftT = 0, gearWas = 0, wheelSpin = 0, wiper = 0, blink = 0, wasDark = false, hardWas = 0, slopeP = 0, slopeR = 0, sent = '' as string, airV = 0;
@@ -20,7 +21,7 @@ export function createBus(g: Game, q: Quality, kind: BusKind): Driven {
   const first = load(kind);
   const b: Driven = {
     kind, spec: BUS[kind], model: first.model, cab: first.cab, x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, speed: 0, slide: 0, yaw: 0, acc: 0, lat: 0, jerk: 0, steer: 0, throttle: 0, brake: 0,
-    doorsWant: false, doorF: 0, doorR: 0, indicator: 0, head: false, kneel: 0, horn: false, hold: false, odo: 0, stuck: 0,
+    doorsWant: false, doorF: 0, doorR: 0, indicator: 0, head: false, kneel: 0, horn: false, hold: false, odo: 0, stuck: 0, rim: Infinity,
     toWorld(lx, ly, lz, o) { const s = Math.sin(b.heading), c = Math.cos(b.heading); return o.set(b.x + c * lx + s * lz, b.y + ly, b.z - s * lx + c * lz); },
     toLocal(x, z, o) { const s = Math.sin(b.heading), c = Math.cos(b.heading), dx = x - b.x, dz = z - b.z; o.x = c * dx - s * dz; o.z = s * dx + c * dz; return o; },
     place(x, z, h, y = 0) { b.x = x; b.z = z; b.heading = h; b.y = g.world.groundY(x, z, y); b.speed = b.slide = b.yaw = b.acc = b.lat = 0; b.steer = steerIn = 0; b.doorsWant = false; b.doorF = b.doorR = 0; b.stuck = 0; airV = 0; sync(0); },
@@ -41,6 +42,7 @@ export function createBus(g: Game, q: Quality, kind: BusKind): Driven {
     if (brk > 0) a -= Math.sign(v) * brk * (5.6 + clamp((av - 14) * 0.09, 0, 1.3)) * (g.env.wet > 0.5 ? 0.85 : 1); if (inp.handbrake && driving) a -= Math.sign(v) * 6.5;
     a -= Math.sign(v) * (0.22 + 0.0012 * v * v + (thr < 0.05 && av > 1 ? 0.45 : 0)); a -= Math.sin(slopeP) * 7;
     const surf = g.world.surface(b.x, b.z, b.y); if (surf === 'grass') a -= Math.sign(v) * Math.min(av, 3) * 0.32;
+    { const B = g.world.bounds, sh = Math.sin(b.heading), ch = Math.cos(b.heading), n = S.wheelbase / 2 + S.frontOverhang; b.rim = Math.max(0, Math.min(Math.abs(sh) < 0.15 ? 1e9 : (sh > 0 ? B.maxX - b.x : b.x - B.minX) / Math.abs(sh), Math.abs(ch) < 0.15 ? 1e9 : (ch > 0 ? B.maxZ - b.z : b.z - B.minZ) / Math.abs(ch)) - n - RIM - 0.4); if (v > 0.3 && b.rim < 70) { const need = (v * v) / (2 * Math.max(0.25, b.rim - 0.5)); if (need > 2.4 || b.rim < 0.8) a = Math.min(a, -Math.max(3.5, Math.min(9, need * 1.05))); } } // she stops by herself before the gate
     let nv = v + a * dt; if (brk > 0 || inp.handbrake || thr < 0.05) if (v !== 0 && Math.sign(nv) !== Math.sign(v) && revHold === 0) nv = 0; if (av < 0.05 && thr < 0.05 && revHold < 0.28) nv = 0; b.speed = nv;
     // ---- steering: quick at walking pace, calm at speed
     const maxA = Math.min(0.74, Math.atan((L * 3.4) / Math.max(1, nv * nv))), want = (driving ? -inp.steer : 0) * maxA; // input: + = right; wheels: + = left
@@ -52,7 +54,7 @@ export function createBus(g: Game, q: Quality, kind: BusKind): Driven {
     // ---- solid things: a row of circles along the body
     const half = S.width / 2 - 0.08, n = 6, z0 = -S.wheelbase / 2 - S.rearOverhang + half, z1 = S.wheelbase / 2 + S.frontOverhang - half; let px = 0, pz = 0, tq = 0, hits = 0, hard = 0, what = '' as string, hx = 0, hz = 0; const s = Math.sin(b.heading), c = Math.cos(b.heading);
     for (let i = 0; i < n; i++) { const lz = z0 + ((z1 - z0) * i) / (n - 1), cx = nx + s * lz, cz = nz + c * lz; let touched = g.world.pushOut(cx, cz, b.y, half, out as never, true), ox = out.x - cx, oz = out.z - cz, kindHit = out.hit as string;
-      if (!touched && b.y < 0.6 && (g.world.surface(cx, cz, b.y) === 'water' || cx < g.world.bounds.minX + 30 || cx > g.world.bounds.maxX - 30 || cz < g.world.bounds.minZ + 30 || cz > g.world.bounds.maxZ - 30)) { touched = true; const bx = b.x + s * lz - cx, bz = b.z + c * lz - cz, l = Math.hypot(bx, bz) || 1; const p = Math.max(l, 0.1); ox = (bx / l) * p; oz = (bz / l) * p; kindHit = 'barrier'; out.nx = bx / l; out.nz = bz / l; }
+      if (!touched && ((b.y < 0.6 && g.world.surface(cx, cz, b.y) === 'water') || cx < g.world.bounds.minX + RIM || cx > g.world.bounds.maxX - RIM || cz < g.world.bounds.minZ + RIM || cz > g.world.bounds.maxZ - RIM)) { touched = true; const bx = b.x + s * lz - cx, bz = b.z + c * lz - cz, l = Math.hypot(bx, bz) || 1; const p = Math.max(l, 0.1); ox = (bx / l) * p; oz = (bz / l) * p; kindHit = 'barrier'; out.nx = bx / l; out.nz = bz / l; }
       if (!touched) continue; hits++; px += ox; pz += oz; tq += (lz * (ox * c - oz * s)); const vx = s * nv + c * (b.slide + b.yaw * lz), vz = c * nv - s * (b.slide + b.yaw * lz), into = -(vx * out.nx + vz * out.nz); if (into > hard) { hard = into; what = kindHit; hx = cx - out.nx * half; hz = cz - out.nz * half; } }
     if (hits) { nx += px / hits; nz += pz / hits; b.heading = wrap(b.heading + clamp(tq / hits / 18, -0.03, 0.03)); const along = Math.abs(nv) > 0.1 ? clamp(hard / Math.abs(nv), 0, 1) : 0; b.speed *= 1 - along * 0.92; b.speed *= Math.exp(-dt * 1.2); if (hard > 2 && along > 0.75) b.speed = -Math.sign(nv) * Math.min(1.2, hard * 0.12);
       if (hard > 1.1 && bumpCool <= 0) { bumpCool = 0.7; g.events.emit('bus:bump', { speed: hard, what: what as never, x: hx, z: hz }); g.shake(clamp(hard / 9, 0.12, 0.9)); pitchV += hard * 0.02; } }

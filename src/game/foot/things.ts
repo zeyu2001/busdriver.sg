@@ -23,7 +23,7 @@ let shared: THREE.MeshStandardMaterial | null = null;
 const plain = () => (shared ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 }));
 const picture = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
-export type ThingId = 'card' | 'trolley' | 'lion' | 'bag' | 'cup' | 'tissue' | 'tea' | 'packet' | 'news' | 'can' | 'toto' | 'sack';
+export type ThingId = 'card' | 'trolley' | 'lion' | 'bag' | 'cup' | 'tissue' | 'tea' | 'packet' | 'news' | 'can' | 'toto' | 'sack' | 'mud';
 const made = new Map<ThingId, THREE.Mesh>();
 /** A fresh copy that shares geometry and material. Origin: on the ground, or at the grip for the bag, or at the neck for the lion. */
 export function thing(id: ThingId): THREE.Mesh { let m = made.get(id); if (!m) made.set(id, (m = BUILD[id]())); return m.clone(); }
@@ -70,6 +70,7 @@ const BUILD: Record<ThingId, () => THREE.Mesh> = {
   news() { const k = new Kit(); k.box(0xe6e2d6, [0, 0.012, 0], [0.42, 0.02, 0.3]).box(0xdad5c7, [0.03, 0.03, 0.02], [0.4, 0.014, 0.28], [0, 0.18, 0.03]).box(0xb8322b, [-0.0, 0.0385, -0.085], [0.3, 0.003, 0.045], [0, 0.18, 0.03]); for (let i = 0; i < 5; i++) k.box(0x85817a, [0.04, 0.0385, -0.03 + i * 0.032], [0.3 - (i % 2) * 0.05, 0.003, 0.012], [0, 0.18, 0.03]); return k.mesh(); },
   can() { const k = new Kit(); k.rod(0x4a2c6b, [-0.09, 0.05, 0], [0.09, 0.05, 0], 0.05, 16).rod(0xf2c33c, [-0.03, 0.05, 0], [0.03, 0.05, 0], 0.0508, 16).rod(0xc8cdd0, [-0.1, 0.05, 0], [-0.09, 0.05, 0], 0.04, 16, 0.05).rod(0xc8cdd0, [0.09, 0.05, 0], [0.1, 0.05, 0], 0.05, 16, 0.042); return k.mesh(); },
   toto() { const k = new Kit(); k.box(0xf5f1e4, [0, 0.008, 0], [0.24, 0.005, 0.14], [0.03, 0.3, 0]).box(0xd2342c, [-0.02, 0.0115, -0.045], [0.2, 0.004, 0.03], [0.03, 0.3, 0]); for (let i = 0; i < 6; i++) k.ball(0x2f6db0, [-0.075 + i * 0.031, 0.012, 0.02 - i * 0.009], [0.011, 0.003, 0.011], 8); return k.mesh(); },
+  mud() { const k = new Kit(), a = 0x5b4630, b = 0x6d563b; k.ball(a, [0, 0, 0], [0.27, 0.19, 0.012], 14).ball(b, [0.17, 0.1, 0], [0.15, 0.12, 0.014], 11).ball(a, [-0.2, 0.09, 0], [0.13, 0.09, 0.013], 10).ball(b, [-0.09, -0.15, 0], [0.15, 0.09, 0.014], 10).ball(a, [0.12, -0.2, 0], [0.035, 0.12, 0.011], 8).ball(b, [-0.16, -0.27, 0], [0.028, 0.1, 0.011], 8).ball(a, [0.34, -0.06, 0], [0.045, 0.045, 0.012], 8).ball(b, [-0.36, -0.03, 0], [0.04, 0.035, 0.012], 8).ball(a, [0.05, 0.27, 0], [0.05, 0.04, 0.012], 8); return k.mesh(); },
   sack() { const k = new Kit(), b = 0x23262b; k.rod(b, [0, -0.4, 0], [0, -0.05, 0], 0.17, 9, 0.03).ball(b, [0, -0.43, 0], [0.175, 0.13, 0.15], 9).ball(0x2b2f35, [0.08, -0.47, 0.05], [0.1, 0.1, 0.1], 7).ball(0x2b2f35, [-0.07, -0.46, -0.05], [0.11, 0.12, 0.1], 7).ball(0x1c1f23, [-0.06, -0.33, 0.07], [0.06, 0.1, 0.05], 6).rod(b, [0, -0.03, 0], [0, 0.04, 0], 0.026, 9, 0.06); return k.mesh(); },
 };
 

@@ -41,8 +41,8 @@ export function createRoads(g: Game) {
   const at = (s: BusStop): At => ({ way: wayOf(s.edge, s.dir), along: s.dir === 1 ? s.s : E[s.edge].len - s.s });
 
   return {
-    /** The way the bus is on, or null: car park, motorway, middle of a park. */
-    here(): At | null { const b = g.bus, n = W.nearestEdge(b.x, b.z, 16, b.heading, b.y); if (!n) return null; const dir = Math.cos(n.heading - b.heading) >= 0 ? 1 : -1, way = wayOf(n.edge.id, dir); return (dir === 1 ? n.edge.lanesF : n.edge.lanesB) ? { way, along: dir === 1 ? n.s : n.edge.len - n.s } : null; },
+    /** The way the bus is on, or the street beside the grass it stands on; null: middle of a park, out at sea. */
+    here(): At | null { const b = g.bus; let n = W.nearestEdge(b.x, b.z, 16, b.heading, b.y); const beside = !n; n ??= W.nearestEdge(b.x, b.z, 60, undefined, b.y); if (!n) return null; let dir: 1 | -1 = Math.cos(n.heading - b.heading) >= 0 ? 1 : -1; if (beside) { if (!(dir === 1 ? n.edge.lanesF : n.edge.lanesB)) dir = -dir as 1 | -1; if (!live[wayOf(n.edge.id, dir)]) return null; } const way = wayOf(n.edge.id, dir); return (dir === 1 ? n.edge.lanesF : n.edge.lanesB) ? { way, along: dir === 1 ? n.s : n.edge.len - n.s } : null; },
     at,
     /** Places on the road network beside a point, both directions of its street. */
     beside(x: number, z: number): At[] { const n = W.nearestEdge(x, z, 30, undefined, 0); return n ? ([1, -1] as const).filter((d) => live[wayOf(n.edge.id, d)]).map((d) => ({ way: wayOf(n.edge.id, d), along: d === 1 ? n.s : n.edge.len - n.s })) : []; },

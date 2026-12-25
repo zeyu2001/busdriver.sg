@@ -48,7 +48,7 @@ export function createFoot(g: Game): FootMore {
     if (state !== 'bus' || g.mode !== 'drive' || bus.hold || Math.abs(bus.speed) > 0.8) return; if (!outside()) { g.hud.toast('No space to get off', 'Move the bus a little', 'info'); return; }
     state = 'opening'; t = 0; bus.doorsWant = true; bus.indicator = 0;
   }
-  function serve(): boolean { if (state !== 'bus' || !errands.room()) return false; exit(); return (vest = serving = (state as State) === 'opening'); }
+  function serve(): boolean { if (state !== 'bus' || !outside() || !errands.room({ x: outX, z: outZ })) return false; exit(); return (vest = serving = (state as State) === 'opening'); }
   function stepOut() {
     back = g.view === 'cockpit' ? 'cockpit' : 'chase'; bus.toWorld(bus.spec.width / 2 - 0.15, 0, bus.model.doorOut.front.z, v); me.x = v.x; me.z = v.z; me.y = bus.y + 0.22; me.heading = wrap(bus.heading - 0.35); me.speed = 0; me.onGround = true; avatar(); state = 'out'; t = 0; tries = 0; blocking = calls = 0;
     g.view = 'walk'; setMode('walk'); g.events.emit('bus:exit', {}); if (!g.save.stats.walked) { g.save.stats.walked = 1; g.say('boss_walk', 'boss'); } hazard = true;
@@ -128,7 +128,7 @@ export function createFoot(g: Game): FootMore {
   /** A bus left on the road: people are patient for forty seconds. */
   function parked(dt: number) {
     bus.toWorld(0, 0, 0, v); if (g.world.surface(v.x, v.z, bus.y) !== 'road' || errands.active === 'order' || g.world.stops.some((s) => Math.abs(s.bx - bus.x) < 9 && Math.abs(s.bz - bus.z) < 9)) { blocking = 0; return; }
-    blocking += dt; if (blocking < 40 + calls * 60 || calls >= 4) return; bus.toWorld(1.6, 0, -9, v); v.y = me.y; g.audio?.at('car_horn', v.x, bus.y + 1, v.z); speak(g, 'uncle', CALLS[calls % CALLS.length], Math.hypot(v.x - me.x, v.z - me.z) < 60 ? v : undefined); g.law.add(0.15 + 0.05 * calls, 'Bus left on the road'); calls++;
+    blocking += dt; if (calls >= 3 || blocking < [40, 150, 330][calls]) return; bus.toWorld(1.6, 0, -9, v); v.y = me.y; g.audio?.at('car_horn', v.x, bus.y + 1, v.z); speak(g, 'uncle', CALLS[calls % CALLS.length], Math.hypot(v.x - me.x, v.z - me.z) < 60 ? v : undefined); g.law.add(0.15 + 0.05 * calls, 'Bus left on the road'); calls++;
   }
 
   const api: FootMore = {

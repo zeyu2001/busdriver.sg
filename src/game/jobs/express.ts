@@ -15,7 +15,7 @@ const ORDERS: Order[] = [
 let last = -1;
 
 export const express: Draw = (d: Desk) => {
-  const g = d.g, t = trip(d, [220, 620], [650, 1250], (s) => (/Church|Cathedral|Mosque|Masjid|Temple|School|Sch$|Museum/.test(nameOf(s)) ? 0 : s.view ? 0.4 : 1)); if (!t) return null; let i = Math.floor(g.random() * ORDERS.length); if (i === last) i = (i + 1) % ORDERS.length; last = i; const o = ORDERS[i], { a, b } = t, to = nameOf(b), time = Math.round(b.d / 6.2 + 32);
+  const g = d.g, t = trip(d, [150, 620], [650, 1250], (s) => (/Church|Cathedral|Mosque|Masjid|Temple|School|Sch$|Museum/.test(nameOf(s)) ? 0 : s.view ? 0.4 : 1)); if (!t) return null; let i = Math.floor(g.random() * ORDERS.length); if (i === last) i = (i + 1) % ORDERS.length; last = i; const o = ORDERS[i], { a, b } = t, to = nameOf(b), time = Math.round(b.d / 6.2 + 32);
   let stage: 'fetch' | 'drive' | 'give' = 'fetch', cook: Soul | null = null, eater: Soul | null = null, wait = 0, half = 0, cup = 1; const bag: THREE.Object3D = d.cast.add(thing('bag')), door = { x: 0, z: 0 }; bag.visible = false;
   /** Somebody at the kerb of a stop, beside where the front door comes to stand. */
   const stand = (kind: PedKind, s: Stand['stop']) => { const p = Math.sin(s.heading), q = Math.cos(s.heading), h = d.cast.person(kind, s.bx + p * 6.4 + q * 3.4, s.bz + q * 6.4 - p * 3.4, s.heading - 1.57, 'wave'); if (h) h.solid = false; return h; };

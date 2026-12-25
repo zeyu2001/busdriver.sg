@@ -6,6 +6,8 @@ import { L, type LeafTex } from './tex';
 
 /** Main camera position: level fades must not change when a mirror or the shadow camera draws. */
 export const uEye = { value: new THREE.Vector3() };
+/** The bus as the chase camera sees it (view space), w = 1 while trees in between should thin out. */
+export const uSee = { value: new THREE.Vector4() };
 /** 1 when the target has multisampling: then leaf edges are soft through coverage. */
 export const uAA = { value: 1 };
 /** The scanned surfaces for bark and litter; flora.ts fills them in once it has a renderer. */
@@ -77,6 +79,7 @@ totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.84,.62)*uNight*.2*exp(-max(vMis
 
 /** Cover of a leaf texel: `cov` 0..1. Used by the lit pass and by the depth pass before it. Close to the chase camera leaves go one by one, by their number. */
 const cover = (smooth: boolean) => /* glsl */`
+if(uSee.w>.5){ float sl=length(uSee.xyz), sp=dot(-vViewPosition,uSee.xyz)/sl; if(sp>0.&&sp<sl-2.){ float sr=length(vViewPosition+uSee.xyz*(sp/sl)), sR=mix(.9,3.3,sp/sl); if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<.86*(1.-smoothstep(sR*.65,sR,sr))*smoothstep(sl-2.,sl-5.,sp)) discard; } }
 vec3 dpx=dFdx(vViewPosition), dpy=dFdy(vViewPosition); gFace=normalize(cross(dpx,dpy)); vec3 at=vec3(vUvL.xy,floor(vUvL.z+.5)); vec4 tx=vec4(1.); vec2 fw=fwidth(vUvL.xy)*uTexel;
 if(vTint.a>.5){ tx=texture(uTex,at${smooth ? ',-.8' : ''}); tx.a*=1.+.2*${smooth ? 'min(1.4,' : '('}log2(max(max(fw.x,fw.y)*.7,1.))); // small mips lose cover: give it back
   tx.a*=smoothstep(.02,.24,abs(dot(gFace,normalize(vViewPosition)))); // cards seen edge-on would be needles
@@ -116,7 +119,7 @@ export function treeMaterial(tex: LeafTex, high: boolean, pass: 'one' | 'lit'): 
   if (lit) { m.depthFunc = THREE.EqualDepth; m.depthWrite = false; } else if (high) { coverage(m); }
   m.customProgramCacheKey = () => 'flora' + high + pass;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, G, uScan, { uEye, uAA, uTex: { value: tex.colour }, uField: { value: tex.field }, uTexel: { value: tex.size } });
+    Object.assign(s.uniforms, G, uScan, { uEye, uAA, uSee, uTex: { value: tex.colour }, uField: { value: tex.field }, uTexel: { value: tex.size } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\ninvariant gl_Position; uniform vec3 uSunDir;' + VARY + TREE_V)
       .replace('#include <beginnormal_vertex>', /* glsl */`
         vFade=levelFade(); float yc=cos(iB.x), ys=sin(iB.x); vec3 objectNormal=normal; objectNormal.x*=iB.y<.5?-1.:1.; objectNormal=vec3(yc*objectNormal.x+ys*objectNormal.z,objectNormal.y,yc*objectNormal.z-ys*objectNormal.x);
@@ -126,7 +129,7 @@ export function treeMaterial(tex: LeafTex, high: boolean, pass: 'one' | 'lit'): 
         vMisc=vec3(aData.y,position.y*iA.w,aTint.a>.5?smoothstep(90.,20.,distance(uEye,iA.xyz)):dot(objectNormal,vec3(.42,.55,-.72)));`)
       // leaves look up the shadow map a little towards the sun, so that a clump does not shade itself into noise
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\nif(aTint.a>.5) worldPosition.xyz+=uSunDir*3.;\n#endif');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uTex, uField; uniform float uTexel; varying vec4 vUvL;' + SCAN_GLSL + FRAG)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uSee; uniform highp sampler2DArray uTex, uField; uniform float uTexel; varying vec4 vUvL;' + SCAN_GLSL + FRAG)
       .replace('#include <lights_lambert_pars_fragment>', LIGHT).replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>' + LEAF_SHADOW).replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll(' getShadow(', ' treeShadow('))
       .replace('#include <map_fragment>', /* glsl */`
         ${lit ? 'vec3 dpx=dFdx(vViewPosition), dpy=dFdy(vViewPosition); gFace=normalize(cross(dpx,dpy)); vec3 at=vec3(vUvL.xy,floor(vUvL.z+.5)); vec4 tx=vec4(1.); if(vTint.a>.5) tx=texture(uTex,at,-.8);' : cover(high) + (high ? 'diffuseColor.a=cov;' : '')}
@@ -145,9 +148,9 @@ export function treeMaterial(tex: LeafTex, high: boolean, pass: 'one' | 'lit'): 
 
 /** Depth of leafy crowns first, so that the dear light sums run once per pixel and not once per leaf behind it. */
 export function depthPass(tex: LeafTex, high: boolean): THREE.ShaderMaterial {
-  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...G, uEye, uAA, uTex: { value: tex.colour }, uField: { value: tex.field }, uTexel: { value: tex.size } },
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...G, uEye, uAA, uSee, uTex: { value: tex.colour }, uField: { value: tex.field }, uTexel: { value: tex.size } },
     vertexShader: 'invariant gl_Position; varying vec3 vViewPosition;' + VARY + TREE_V + 'void main(){ vFade=levelFade(); vTint=aTint; vMisc=vec3(0.); vUvL=vec4(uv,aData.x*255.,1.); vec3 transformed=iA.xyz; if(min(vFade.x,vFade.y)>0.) transformed=treePlace(vUvL.w); vec4 mvPosition=vec4(transformed,1.); mvPosition=modelViewMatrix*mvPosition; gl_Position=projectionMatrix*mvPosition; vViewPosition=-mvPosition.xyz; }',
-    fragmentShader: 'uniform highp sampler2DArray uTex, uField; uniform float uTexel; varying vec4 vUvL; varying vec3 vViewPosition;' + FRAG + 'void main(){' + cover(high) + `gl_FragColor=vec4(1.,1.,1.,${high ? 'cov' : '1.'}); }` });
+    fragmentShader: 'uniform vec4 uSee; uniform highp sampler2DArray uTex, uField; uniform float uTexel; varying vec4 vUvL; varying vec3 vViewPosition;' + FRAG + 'void main(){' + cover(high) + `gl_FragColor=vec4(1.,1.,1.,${high ? 'cov' : '1.'}); }` });
   if (high) coverage(m); m.colorWrite = false; return m;
 }
 

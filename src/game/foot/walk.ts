@@ -35,7 +35,7 @@ export function createWalk(g: Game, onCar: (c: Car) => void): Walk {
     p.x = x; p.z = z; self.why = '';
     if (push(g, p.x, p.z, y, RADIUS, a)) { p.x = a.x; p.z = a.z; }
     if (boxes(p, y, true) && push(g, p.x, p.z, y, RADIUS, a)) { if (Math.hypot(a.x - p.x, a.z - p.z) > 0.03) { p.x = a.x; p.z = a.z; if (boxes(p, y, false)) { self.why = 'wall'; return false; } } }
-    const B = g.world.bounds, f = floor(g, p.x, p.z, y); if (p.x < B.minX + 25 || p.x > B.maxX - 25 || p.z < B.minZ + 25 || p.z > B.maxZ - 25) { self.why = 'edge'; return false; }
+    const B = g.world.bounds, f = floor(g, p.x, p.z, y); if (p.x < B.minX + 1 || p.x > B.maxX - 1 || p.z < B.minZ + 1 || p.z > B.maxZ - 1) { self.why = 'edge'; return false; }
     if (f < -0.5) { self.why = 'water'; return false; } if (f > y + STEP) { self.why = 'wall'; return false; } if (f < last - 1.1) { self.why = 'edge'; return false; } // a railing, drawn or not
     return Math.hypot(p.x - x, p.z - z) < 1.2;
   };

@@ -121,7 +121,7 @@ export function createTown(g: Game, sit: (s: Seat) => void, pat: (x: number, z: 
     turn(d) { const o = town.order; if (o) { o.i = (o.i + d + DRINKS.length) % DRINKS.length; g.audio?.play('spoon'); } },
     buy() {
       const o = town.order; if (!o) return; const d = DRINKS[o.i], k = o.spot.keeper ?? { x: o.spot.x, y: 0.15, z: o.spot.z }; town.order = null;
-      if (g.save.money < d.price) speak(g, 'uncle', 'No money? Drink first. Next time pay.', k); else { g.money(-d.price, d.name); if (g.random() < 0.35) recorded(g, 'hawker_uncle_replies', 'uncle', k, /two hands|bitter|here or/); else speak(g, 'uncle', d.says, k); }
+      if (g.save.money < d.price) speak(g, 'uncle', 'No money? Drink first. Next time pay.', k); else { g.money(-d.price, d.name); if (g.random() < 0.35) recorded(g, 'hawker_uncle_replies', 'uncle', k, /kosong/.test(d.id) ? /two hands|bitter|here or/ : /two hands|here or/); else speak(g, 'uncle', d.says, k); }
       givePerk(d.id, d.name, d.perk); g.hud.toast(d.name, `${effect(d)} for ${PERK_SECONDS / 60} minutes of driving`, 'good'); tell(onDrink, d.id, d.name);
     },
     taken: (id) => spots.find((s) => s.place.id === id && s.group)?.tables.slice(2) ?? [],

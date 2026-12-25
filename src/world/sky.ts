@@ -68,7 +68,7 @@ export function createSky(scene: THREE.Scene, r: THREE.WebGLRenderer, camera: TH
     (dome.u.uDisc.value as THREE.Vector3).copy(T.hazeSun).multiplyScalar((1 - m.veil) * (0.4 + 0.6 * m.sun) * smooth(-7, 1, el) * 2.2);
     const lit = Math.max(sunDir.y, 0) * m.sun; dome.ground.set(T.sun.x * lit, T.sun.y * lit, T.sun.z * lit).multiplyScalar(0.32).add(T.haze).multiplyScalar(0.2).multiply(rainLight.set(1.05, 1, 0.9));
     rainLight.setScalar(0.10 * day + 0.012);
-    r.toneMappingExposure = 1.0 * lerp(1, 1.35, env.night) * lerp(1, 1.35, m.shelf * (1 - env.night));
+    r.toneMappingExposure = 1.0 * lerp(1, 1.35, env.night) * lerp(1, 1.35, m.shelf * (1 - env.night)) * (1 + 0.42 * smooth(-1, 8, el) * (1 - smooth(22, 46, el)));
     G.uNight.value = Math.max(env.night, m.shelf * 0.35); G.uSunDir.value.copy(env.sunDir);
   }
   function snap() { if (!linked) return; paint(); clouds.now(mood, sunDir.y > -0.12 ? sunDir : moonDir); dome.envNow(); }

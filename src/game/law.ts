@@ -67,7 +67,7 @@ export function createLaw(g: Game): Law {
     const b = g.bus, S = b.spec; held = STOP; b.hold = true; copT = 0; copZ = S.wheelbase / 2 + S.frontOverhang - 1.5 - 7; if (cop) g.crowd.free(cop); cop = g.crowd.spawn('police', 12 + g.save.stats.fines % 40); chase = false; clean = 0; g.traffic.chase(false);
     if (!cop) { g.say('police_stop', 'police', { x: b.x - Math.cos(b.heading) * 2, y: b.y + 1.7, z: b.z + Math.sin(b.heading) * 2 }); ticket(); }
   }
-  function ticket() { const have = g.save.money; broke = have < 12 && !g.shift.route && !g.coach.tutorial && !g.jobs.riders; g.save.stats.fines++; g.money(-12, SUMMONS); g.audio?.play('summons'); g.hud.toast(SUMMONS, have >= 12 ? 'Drive nicely now' : broke ? 'You cannot pay, so you work for it' : have > 0 ? 'Twelve dollars. He took what you have' : 'You have no money. He wrote “next time” on it', 'bad'); endChase(1, 'the police let you go'); }
+  function ticket() { const have = g.save.money; broke = have < 12 && !g.shift.route && !g.coach.tutorial && !g.jobs.riders && !g.jobs.taken; g.save.stats.fines++; g.money(-12, SUMMONS); g.audio?.play('summons'); g.hud.toast(SUMMONS, have >= 12 ? 'Drive nicely now' : broke ? 'You cannot pay, so you work for it' : have > 0 ? 'Twelve dollars. He took what you have' : g.jobs.taken ? 'No money, and people waiting. “Go, go. Next time.”' : 'You have no money. He wrote “next time” on it', 'bad'); endChase(1, 'the police let you go'); }
   function officer(dt: number) {
     if (!cop) return; if (broke && g.view === 'walk') { broke = false; g.crowd.free(cop); cop = null; return; } /* he waits on the pavement now, foot/errands.ts */ const b = g.bus, S = b.spec, was = copT; copT += dt; const said = (t: number) => was < t && copT >= t;
     if (held > 0) {

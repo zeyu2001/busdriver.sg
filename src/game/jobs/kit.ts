@@ -34,7 +34,7 @@ export function shorter(n: string) {
 const plain = (s: Stand) => nameOf(s).replace(/^(Bef|Aft|Opp) /, '');
 /** Two places a bus can drive to one after the other, near = metres to the first, far = from there to the second. like: how well the second one suits, 0 = never. The first is one that lies ahead, not behind three corners, so that the arrow tells the truth. */
 export function trip(d: Desk, near: [number, number], far: [number, number], like: (s: Stand) => number = () => 1): { a: Stand; b: Stand } | null {
-  const R = d.roads, h = R.here(), g = d.g; if (!h) return null; R.search(h, near[1]); const l = R.stands(near[0], near[1]).filter((s) => s.d < Math.hypot(s.stop.bx - g.bus.x, s.stop.bz - g.bus.z) * 1.7 + 40).sort((p, q) => p.d - q.d).slice(0, 8);
+  const R = d.roads, h = R.here(), g = d.g; if (!h) return null; R.search(h, near[1]); const l = R.stands(near[0], near[1]).filter((s) => s.d < Math.hypot(s.stop.bx - g.bus.x, s.stop.bz - g.bus.z) * 1.7 + 40).sort((p, q) => p.d - q.d).slice(0, 4) /* the nearest ones: driving there is not the job */;
   for (let k = 0; k < 3 && l.length; k++) { const a = l.splice(Math.floor(g.random() * l.length), 1)[0]; R.search(R.at(a.stop), far[1]); let b: Stand | null = null, best = 0; for (const s of R.stands(far[0], far[1])) { if (plain(s) === plain(a) || /^Bus stop$/i.test(s.stop.name) || Math.hypot(s.stop.bx - a.stop.bx, s.stop.bz - a.stop.bz) < far[0] * 0.55) continue; const w = like(s) * (s.view ? 2 : /^(Bef|Aft|Opp) /.test(s.stop.name) ? 0.5 : 1) * (0.5 + g.random()); if (w > best) { best = w; b = s; } } if (b) return { a, b }; }
   return null;
 }

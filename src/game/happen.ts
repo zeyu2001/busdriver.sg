@@ -16,7 +16,7 @@ import { createSounds } from './happen/sound';
 import { street } from './happen/street';
 
 const ACTS: Act[] = [...animals, ...roads, ...people, ...party, ...street, ...fun], VIEWS = ACTS.filter((a) => a.scenic), FIRST = 34, GAP = [30, 65] as const, LONGEST = 150, AWAY = 190 /* metres: the bus went another way */;
-const REST = 15 * 60e3 /* no surprise twice in a quarter of an hour: a joke is best the first time */;
+const REST = [60 * 60e3, 15 * 60e3] /* no surprise twice in an hour while there are others for this place, and never twice in a quarter of an hour: a joke is best the first time */;
 /** All that somebody meets while still learning where the brake is. */ const EASY = new Set(['otters', 'mynahs', 'icecream', 'directions', 'cat', 'durian', 'tourist', 'lizard']);
 interface Live { id: string; show: Show; cast: Cast; age: number; over: number; /** Seconds the bus, or the queue it is in, has stood behind this. */ held: number }
 /** Waiting is funny for some seconds only: then the surprise hurries, then the lane is open, whatever happens. The horn is worth a few seconds. */ const HURRY = 5.5, OPEN = 9.5, HORN = 3;
@@ -42,7 +42,7 @@ export function createHappen(g: Game): HappenPlus {
     try { l.cast.step(dt); return rest ? (l.show.rest?.(dt), false) : l.show.step(dt); } catch (e) { console.error('happen', l.id, e); return true; }
   }
   /** Pick by weight among what fits this place, hour and weather. */
-  function choose(): boolean { const few = Math.min(...ACTS.map((a) => met[a.id]?.[0] ?? 0)), l = ACTS.map((a) => ({ a, w: a.id === last || Date.now() - (met[a.id]?.[1] ?? 0) < REST || (g.coach.tutorial && !EASY.has(a.id)) ? 0 : a.weight(t) * (a.id === before ? 0.4 : 1) / (1 + 1.5 * ((met[a.id]?.[0] ?? 0) - few)) * (0.85 + 0.3 * g.random()) })).filter((x) => x.w > 0); for (let k = 0; k < 4 && l.length; k++) { let r = g.random() * l.reduce((s, x) => s + x.w, 0), i = 0; while (i < l.length - 1 && (r -= l[i].w) > 0) i++; if (begin(l[i].a, false)) return true; l.splice(i, 1); } return false; }
+  function choose(): boolean { const few = Math.min(...ACTS.map((a) => met[a.id]?.[0] ?? 0)), of = (rest: number) => ACTS.map((a) => ({ a, w: a.id === last || Date.now() - (met[a.id]?.[1] ?? 0) < rest || (g.coach.tutorial && !EASY.has(a.id)) ? 0 : a.weight(t) * (a.id === before ? 0.4 : 1) / (1 + 1.5 * ((met[a.id]?.[0] ?? 0) - few)) * (0.85 + 0.3 * g.random()) })).filter((x) => x.w > 0); let l = of(REST[0]); if (!l.length) l = of(REST[1]); for (let k = 0; k < 4 && l.length; k++) { let r = g.random() * l.reduce((s, x) => s + x.w, 0), i = 0; while (i < l.length - 1 && (r -= l[i].w) > 0) i++; if (begin(l[i].a, false)) return true; l.splice(i, 1); } return false; }
   /** People at the doors, or the stop so close that the driver has enough to do. */
   function busy(): boolean { const b = g.bus, r = g.shift.route; if (b.doorsWant || b.doorF > 0.05 || b.hold || g.pax.runner > 0) return true; if (!r) return false; const s = g.world.stops[r.stops[Math.min(g.shift.next, r.stops.length - 1)]]; return Math.hypot(s.bx - b.x, s.bz - b.z) < 60; }
 

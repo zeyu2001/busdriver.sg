@@ -24,7 +24,7 @@ const PARTIES: Party[] = [
 let last = -1; // not the same party twice running
 
 export const charter: Draw = (d: Desk) => {
-  const g = d.g; let i = Math.floor(g.random() * PARTIES.length); if (i === last) i = (i + 1) % PARTIES.length; const p = PARTIES[i], t = trip(d, [230, 600], [480, 1050], p.like); if (!t) return null; last = i;
+  const g = d.g; let i = Math.floor(g.random() * PARTIES.length); if (i === last) i = (i + 1) % PARTIES.length; const p = PARTIES[i], t = trip(d, [150, 600], [480, 1050], p.like); if (!t) return null; last = i;
   const { a, b } = t, to = nameOf(b), crew = new Riders(g, d.cast, p.kinds.slice(0, g.quality.tier === 'low' ? 5 : 8)); d.crews.push(crew); if (p.hat) { const m = thing('lion'); m.visible = false; g.scene.add(m); crew.all[0].hat = m; }
   let stage = 0, wait = 0, half = 0, sorry = 0, left = 0; d.mei(p.offer(nameOf(a), to)); d.mark(a.stop); d.goal(`Pick up the ${p.who}`, { x: a.stop.bx, z: a.stop.bz }, 'Job: up to $18');
   const off = (title: string, why: string, l: [SpeakerKind, string]) => { d.lose(0, title, why, l[1], l[0], true); stage = 3; d.goal('Let them off, anywhere on the left'); };

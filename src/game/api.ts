@@ -30,6 +30,7 @@ export interface Bus {
   hold: boolean;            // true = the game keeps it still (cutscenes, results)
   odo: number;              // metres driven
   stuck: number;            // seconds the player has been pushing without moving
+  rim: number;              // metres the front has left to the end of the map, straight ahead
   /** Point in the bus's own frame (x left, z forward) to world. */
   toWorld(lx: number, ly: number, lz: number, out: THREE.Vector3): THREE.Vector3;
   /** World to bus frame. */
@@ -97,7 +98,7 @@ export interface Coach extends System { tutorial: boolean; /** Show a hint once 
 /** Random things that happen. */
 export interface Happen extends System { force(id: string): void; readonly current: string | null; /** Where a surprise is going on close ahead of the bus: worth a look. */ readonly spot?: { x: number; z: number } | null }
 /** Paid jobs in free roam. */
-export interface Jobs extends System { /** One is on offer or running: nobody else should suggest anything. */ readonly busy: boolean; /** The kopi cup counts now, without a shift. */ readonly cup: boolean; /** People of the job who sit in the bus now. */ readonly riders: number; blips: Blip[]; /** The way there, for the maps. */ readonly way: RouteDef | null; /** The next piece of it, for the arrow. */ readonly lead: { x: number; z: number; dist: number } | null }
+export interface Jobs extends System { /** One is on offer or running: nobody else should suggest anything. */ readonly busy: boolean; /** One is under way: somebody waits for the bus. */ readonly taken: boolean; /** The kopi cup counts now, without a shift. */ readonly cup: boolean; /** People of the job who sit in the bus now. */ readonly riders: number; blips: Blip[]; /** The way there, for the maps. */ readonly way: RouteDef | null; /** The next piece of it, for the arrow. */ readonly lead: { x: number; z: number; dist: number } | null }
 export interface Objective { text: string; sub?: string; x?: number; z?: number }
 
 export interface Game extends Ctx {
