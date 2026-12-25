@@ -25,7 +25,7 @@ export interface AlbumSet { id: string /* key in save.collected */; name: string
 export type ShopKind = 'bus' | 'livery' | 'horn' | 'ornament';
 export interface ShopItem { kind: ShopKind; id: string; name: string; text: string; price: number; colours?: string[] /* livery: body, second, trim */; icon?: string; needs?: string /* why it cannot be bought yet */ }
 export interface MenuData {
-  save: SaveData; routes: RouteDef[]; stops: BusStop[]; sets: AlbumSet[]; shop: ShopItem[];
+  save: SaveData; routes: RouteDef[]; stops: BusStop[]; sets: AlbumSet[]; /** Newest first. */ photos?: readonly { url: string; title: string; note: string; stars: number }[]; shop: ShopItem[];
   onRoute(id: string): void; onBuy(i: ShopItem): void; onEquip(i: ShopItem): void; onTry?(i: ShopItem): void; onSettings(s: SaveData['settings']): void;
 }
 export interface TitleOptions { save: SaveData; onContinue(): void; onRoute(id: string): void; onFree(): void; /** A service was touched: show it. */ onPick?(id: string): void; /** The service in the picture behind the menu. */ now?(): RouteDef | null; next?: RouteDef; /** a shift that was put away half way */ going?: { route: RouteDef; stop: string } }
@@ -97,7 +97,7 @@ export function createMenus(root: HTMLElement, events: EventBus, input: Input): 
   function title(o: TitleOptions) {
     if (o !== lastTitle) chosen = null; lastTitle = o; if (data) data.save = o.save; pick = o.onRoute; const n = o.going?.route ?? o.next ?? defNext(), film = o.now?.() ?? n, first = chosen ?? n;
     const go = (r?: RouteDef) => { const half = o.going && (!r || r === o.going.route); return `${r ? tile(r) : ''}<span class="tx"><b>${half ? 'Continue shift' : 'Start shift'}</b>${half ? `<small>Next stop ${esc(stopName(o.going!.stop))}</small>` : r ? `<small>${esc(stopName(r.from))} to ${esc(stopName(r.to))}</small>` : ''}</span><svg class="ahead" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7.5 8.5h-4.7V22H9.2V10.5H4.5z" fill="currentColor"/></svg>`; };
-    const line = (r?: RouteDef) => (r ? `<b>${esc(r.name)}</b><span>${esc(r.blurb)}</span>` : '');
+    const line = (r?: RouteDef) => (r ? `<b>${esc(r.service)}: ${esc(r.name)}</b><span>${esc(r.blurb)}</span>` : '');
     show('title', 'title', `<div class="blind"></div><div class="foot"><p class="line">${line(film)}</p>${data ? `<div class="svcs" role="group" aria-label="Pick a service">${data.routes.map((r) => { const k = data!.save.routes[r.id]?.stars ?? 0; return `<button data-svc="${esc(r.id)}"${r === film ? ' class="on"' : ''} aria-pressed="${r === first}" aria-label="Service ${esc(r.service)}, ${esc(r.name)}, ${k} of 3 stars">${tile(r)}<i style="--k:${k}"></i></button>`; }).join('')}</div>` : ''}<button class="sign start" data-first>${go(first)}</button>
 <nav>${quiet('free', 'wheel', 'Free roam')}${data ? quiet('routes', 'pin', 'Routes') + quiet('depot', 'door', 'Depot') + quiet('album', 'photo', 'Album') + quiet('settings', 'lights', 'Settings') : ''}</nav>${BY}</div>`, null);
     stopAnim = blind(screen!.querySelector('.blind')!); let sel = first; const start = screen!.querySelector<HTMLElement>('.start')!, text = screen!.querySelector<HTMLElement>('.line')!;
@@ -141,10 +141,11 @@ ${row('Perfect stops', `${r.zai} of ${r.stops}`)}${row('On time', pct(r.onTime))
     on('[data-a]', (b) => (b.dataset.a === 'next' ? next() : b.dataset.a === 'depot' ? depot({ onBack: () => results(r, route, next, again, to, roam, quit, true) }) : b.dataset.a === 'pick' ? routes({ onBack: () => results(r, route, next, again, to, roam, quit, true) }) : b.dataset.a === 'roam' ? roam?.() : again())); focus();
   }
 
-  // ---- album: a stamp album
+  // ---- album: a stamp album, and the player's own photos
+  const rolls = (l: readonly { url: string; title: string; note: string; stars: number }[]) => `<section><h2>Your photos <small>${l.length ? l.length : ''}</small></h2><p>${l.length ? 'The best eighteen, kept on this device.' : 'Nothing yet. Press P, or on a phone get off the bus and tap the camera.'}</p>${l.length ? `<div class="grid shots">${l.map((p) => `<figure class="shot"><img src="${esc(p.url)}" alt="${esc(p.title)}"><figcaption><b>${esc(p.title)}</b>${stars(p.stars)}</figcaption></figure>`).join('')}</div>` : ''}</section>`;
   function album(o: { onBack?(): void } = {}) {
     const d = need(), got = (s: AlbumSet) => new Set(d.save.collected[s.id] ?? []), all = d.sets.reduce((n, s) => n + s.items.length, 0), have = d.sets.reduce((n, s) => n + s.items.filter((i) => got(s).has(i.id)).length, 0);
-    show('album', 'album', `${head('Album', `<b>${have} of ${all}</b>`)}<div class="ns-scroll" tabindex="-1">${d.sets.map((s) => { const g = got(s); return `<section><h2>${esc(s.name)} <small>${s.items.filter((i) => g.has(i.id)).length} of ${s.items.length}</small></h2>${s.line ? `<p>${esc(s.line)}</p>` : ''}<div class="grid">${s.items.map((i, k) => g.has(i.id) ? `<button class="stamp" style="--h:${(k * 67 + s.id.length * 40) % 360}"><span class="pic" data-c="${[10, 45, 30, 60, 20, 75][k % 6]}c">${picture(i.icon)}</span><b>${esc(i.name)}</b><small>${esc(i.text)}</small></button>` : `<button class="stamp miss" aria-label="Not found yet"><span class="pic">${picture(i.icon)}</span><b>Not found yet</b><small>${esc(i.hint ?? 'Keep your eyes open.')}</small></button>`).join('')}</div></section>`; }).join('')}</div>`, o.onBack ?? hide); focus();
+    show('album', 'album', `${head('Album', `<b>${have} of ${all}</b>`)}<div class="ns-scroll" tabindex="-1">${rolls(d.photos ?? [])}${d.sets.map((s) => { const g = got(s); return `<section><h2>${esc(s.name)} <small>${s.items.filter((i) => g.has(i.id)).length} of ${s.items.length}</small></h2>${s.line ? `<p>${esc(s.line)}</p>` : ''}<div class="grid">${s.items.map((i, k) => g.has(i.id) ? `<button class="stamp" style="--h:${(k * 67 + s.id.length * 40) % 360}"><span class="pic" data-c="${[10, 45, 30, 60, 20, 75][k % 6]}c">${picture(i.icon)}</span><b>${esc(i.name)}</b><small>${esc(i.text)}</small></button>` : `<button class="stamp miss" aria-label="Not found yet"><span class="pic">${picture(i.icon)}</span><b>Not found yet</b><small>${esc(i.hint ?? 'Keep your eyes open.')}</small></button>`).join('')}</div></section>`; }).join('')}</div>`, o.onBack ?? hide); focus();
   }
 
   // ---- depot

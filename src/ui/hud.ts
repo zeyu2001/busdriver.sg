@@ -10,7 +10,7 @@ import type { EventBus, GameEvents, HudState, SpeakerKind, World } from '../core
 import type { Input } from '../core/input';
 import { clamp } from '../core/shared';
 import { clock, css, esc, flag, h, metres, mmss, money, replay, text, stopName } from './dom';
-import { face, ICON, KOPI, MEI, type IconName } from './icons';
+import { face, ICON, KOPI, MEI, type IconName, stars } from './icons';
 import { KEY_ACTION } from './touch';
 import { createFullMap, createMini, Directory, type Blip, type Cover } from './map';
 
@@ -24,6 +24,8 @@ export interface Hud {
   /** Speech bubble at a screen point in css pixels. Call every frame; it fades when you stop. */
   bubble(id: string, text: string, sx: number, sy: number, scale: number): void;
   flash(kind: 'damage' | 'photo' | 'thunder'): void;
+  /** A photo comes out as a print for a few seconds. stars: 0 to 3, -1 = from a speed camera. */
+  print(url: string, title: string, note: string, stars: number): void;
   setVisible(on: boolean): void;
   setBlips(b: Blip[]): void;
   /** Parks and water for the maps. Until this is called they show streets on plain land. */
@@ -65,7 +67,7 @@ export function createHud(root: HTMLElement, world: World, events: EventBus, inp
 <div class="prompt"><span class="k"></span><span class="t"></span></div>
 <div class="hint" role="status"><div class="av">${MEI}</div><div class="bd"><small>Auntie Mei</small><p></p></div><div class="ks"></div></div>
 <div class="arrow"><i><svg viewBox="0 0 24 24"><path d="M12 2l8.5 17.5L12 15.5 3.5 19.5z" fill="currentColor"/></svg></i><span><b></b><small></small></span></div>
-<div class="pops"></div><div class="subs" aria-live="polite"></div>`);
+<figure class="print" aria-live="polite"><img alt=""><figcaption><b></b><small></small></figcaption></figure><div class="pops"></div><div class="subs" aria-live="polite"></div>`);
   root.appendChild(el);
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => el.querySelector<T>(q)!;
   const T = (q: string) => text($(q));
@@ -126,6 +128,8 @@ export function createHud(root: HTMLElement, world: World, events: EventBus, inp
   const toast = (title: string, sub = '', tone: Tone = 'info') => { if (tq.some((t) => t.title === title && t.sub === sub)) return; tq.push({ title, sub, tone }); if (tq.length > 6) tq.shift(); };
   const popScore = (t: string, tone: 'good' | 'bad') => { while (pops.childElementCount > 3) pops.firstElementChild!.remove(); const p = h('span', tone, esc(t), pops); p.addEventListener('animationend', () => p.remove()); setTimeout(() => p.remove(), 1800); };
   const flash = (k: 'damage' | 'photo' | 'thunder') => { fx.className = 'fx'; replay(fx, k); };
+  const paper = $('.print'); let paperT = 0;
+  const print = (url: string, title: string, note: string, n: number) => { paper.querySelector('img')!.src = url; paper.querySelector('b')!.innerHTML = esc(title) + (n > 0 ? stars(n) : ''); paper.querySelector('small')!.textContent = note; paper.classList.toggle('fine', n < 0); delete paper.dataset.in; void paper.offsetWidth; paper.dataset.in = '1'; clearTimeout(paperT); paperT = window.setTimeout(() => delete paper.dataset.in, 3400 + note.length * 25); };
   const tag = (parent: HTMLElement, html: string, cls: string) => { while (parent.childElementCount > 2) parent.firstElementChild!.remove(); const d = h('span', cls, html, parent); setTimeout(() => d.remove(), 2600); };
 
   const bub = new Map<string, { el: HTMLElement; age: number; text: string; at: string }>();
@@ -146,7 +150,7 @@ export function createHud(root: HTMLElement, world: World, events: EventBus, inp
   events.on('district', () => replay(whereEl, 'fresh'));
   events.on('stop:arrive', (e) => { const [a, b] = GRADE[e.grade]; stamp.dataset.g = e.grade; stamp.firstElementChild!.textContent = a; stamp.lastElementChild!.textContent = `${b}, ${metres(Math.abs(e.offset))} from the mark`; replay(stamp, 'hit'); });
   events.on('stop:missed', (e) => toast('Missed a stop', stopName(e.stop.name), 'bad'));
-  events.on('offence', (e) => toast(OFFENCE[e.kind], e.fine ? `${money(e.fine)} fine` : 'Don\'t do that again', 'bad'));
+  events.on('offence', (e) => e.kind !== 'speeding' /* that one comes with a photo */ && toast(OFFENCE[e.kind], e.fine ? `${money(e.fine)} fine` : 'Don\'t do that again', 'bad'));
   events.on('thunder', (e) => { if (e.dist < 2500) flash('thunder'); });
   events.on('bus:bump', (e) => { if (e.what !== 'kerb' && e.speed > 2.5) flash('damage'); });
   events.on('ui:open', (e) => { if (e.panel !== 'map') full.hide(); });
@@ -189,13 +193,13 @@ export function createHud(root: HTMLElement, world: World, events: EventBus, inp
     const p = s.prompt; promptIn(!!p); if (p) { const k = p.key + input.device; if (k !== pKey) { pKey = k; prompt.firstElementChild!.innerHTML = glyphs(p.key, KEY_ACTION[p.key.toUpperCase()], input.device === 'touch' ? 'keys' : input.device); } pT(p.text); }
     input.touchState({ prompt: p, doorsOpen: s.doorsOpen, indicator: s.indicator, doorReady: !!z?.ready });
 
-    const A = s.arrow; arrowIn(!!A); if (A) { const q = Math.round(A.angle * 60) / 60, X = Math.sin(q) * Math.min(wide * 0.33, 520), Y = Math.min(-Math.cos(q) * tall * 0.2, input.device === 'touch' ? tall * 0.02 : tall /* the thumbs' buttons are below */); arrowAt(`${Math.round(X)}px ${Math.round(Y)}px`); arrowRot(`${((q * 180) / Math.PI).toFixed(0)}deg`); aT(A.label); aD(metres(A.dist)); }
+    const A = s.arrow; arrowIn(!!A); if (A) { const q = Math.round(A.angle * 60) / 60, X = Math.sin(q) * Math.min(wide * 0.3, 500), Y = Math.min(-Math.cos(q) * tall * 0.2, input.device === 'touch' ? tall * 0.02 : tall /* the thumbs' buttons are below */); arrowAt(`${Math.round(X)}px ${Math.round(Y)}px`); arrowRot(`${((q * 180) / Math.PI).toFixed(0)}deg`); aT(A.label); aD(metres(A.dist)); }
 
     for (const [id, b] of bub) { b.age += dt; if (b.age > 0.6) { b.el.remove(); bub.delete(id); } else if (b.age > 0.15) delete b.el.dataset.in; }
   }
 
   return {
-    el, update, toast, popScore, flash,
+    el, update, toast, popScore, flash, print,
     bubble(id, t, sx, sy, scale) {
       let b = bub.get(id); if (!b) { b = { el: h('div', 'bubble', '<span></span>', bubbles), age: 0, text: '', at: '' }; bub.set(id, b); void b.el.offsetWidth; }
       b.age = 0; if (!b.el.dataset.in) b.el.dataset.in = '1'; if (b.text !== t) { b.text = t; b.el.firstElementChild!.textContent = t; }

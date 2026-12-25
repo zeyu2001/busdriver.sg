@@ -206,6 +206,7 @@ export interface HudState {
     distToNext: number; late: number;                    // seconds, + = late, - = early
     zone: null | { along: number; across: number; angle: number; ready: boolean; hold: number }; // metres from perfect; hold 0..1 = boarding progress
   };
+  way: RouteDef | null;                                  // the road to where a job sends us
   prompt: null | { key: string; touch: string; text: string };   // the one contextual action, e.g. E / Get off the bus
   reveal: { minimap: boolean; route: boolean; comfort: boolean; complaint: boolean; money: boolean; radio: boolean; collect: boolean }; // progressive disclosure: hide what is false
   radio: { on: boolean; station: string; track: string };
@@ -216,7 +217,7 @@ export interface Going { id: string; t: number; x: number; z: number; h: number;
 export interface SaveData {
   going?: Going;
   v: 1; money: number; xp: number; hints: Record<string, 1>; routes: Record<string, { stars: number; best: number; plays: number }>;
-  collected: Record<string, string[]>; buses: string[]; liveries: string[]; horns: string[]; ornaments: string[];
+  collected: Record<string, string[]>; /** Most stars for a photo of each thing. */ photos?: Record<string, number>; /** Surprises met so far: how often, and when last (Date.now). */ met?: Record<string, [number, number]>; buses: string[]; liveries: string[]; horns: string[]; ornaments: string[];
   equip: { bus: BusKind; livery: string; horn: string; ornament: string };
   settings: { quality: 'auto' | Tier; sound: number; music: number; voice: number; subtitles: boolean; steer: 'wheel' | 'buttons' | 'tilt'; invertY: boolean; units: 'kmh' };
   stats: { km: number; pax: number; zai: number; steps: number; fines: number; walked?: number };

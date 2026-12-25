@@ -1,5 +1,6 @@
 // What the game systems share. Owned by the lead. Each system is one file: `create(g: Game)` returns the interface below.
 import type * as THREE from 'three';
+import type { Roll } from './finds/roll';
 import type { BusKind, BusSpec, BusStop, CarHandle, CarKind, Crowd, Ctx, Fleet, Mode, PersonHandle, Place, RouteDef, SaveData, ShiftResult, SpeakerKind, System } from '../core/types';
 import type { Input } from '../core/input';
 import type { BusModel } from '../actors/busModel';
@@ -84,18 +85,19 @@ export interface Shift extends System {
   /** Colour of the light the bus is waiting at, or was a moment ago. */ readonly signal?: 'red' | 'amber' | 'green' | null;
   /** A fine: from the pay of this shift, or from the purse when there is no shift. */ dock?(amount: number, why: string): void;
   /** Rolled past the next bus stop box: metres, else 0. */ past?(): number;
+  /** The road a little ahead, for the arrow; null near the stop and away from the route. */ readonly lead: { x: number; z: number; dist: number } | null;
   /** distance along the route path, and metres off it */
   along: number; off: number;
 }
 export interface Law extends System { level: number /* 0..5 */; add(amount: number, why: string): void; fine(kind: 'redlight' | 'speeding' | 'crash' | 'wrongway' | 'pavement' | 'knockperson' | 'ran-stop'): void; reset(): void }
 export interface Foot extends System { exit(): void; enter(): void; near: null | { key: string; text: string; act(): void } }
-export interface Finds extends System { sets: AlbumSet[]; blips: Blip[] }
+export interface Finds extends System { sets: AlbumSet[]; blips: Blip[]; readonly roll: Roll | null }
 /** Hints, tutorial, Auntie Mei. */
 export interface Coach extends System { tutorial: boolean; /** Show a hint once ever (or again when `again`). */ hint(id: string, text: string, keys?: string, touch?: string, again?: boolean): void }
 /** Random things that happen. */
 export interface Happen extends System { force(id: string): void; readonly current: string | null; /** Where a surprise is going on close ahead of the bus: worth a look. */ readonly spot?: { x: number; z: number } | null }
 /** Paid jobs in free roam. */
-export interface Jobs extends System { /** One is on offer or running: nobody else should suggest anything. */ readonly busy: boolean; /** The kopi cup counts now, without a shift. */ readonly cup: boolean; blips: Blip[] }
+export interface Jobs extends System { /** One is on offer or running: nobody else should suggest anything. */ readonly busy: boolean; /** The kopi cup counts now, without a shift. */ readonly cup: boolean; blips: Blip[]; /** The way there, for the maps. */ readonly way: RouteDef | null; /** The next piece of it, for the arrow. */ readonly lead: { x: number; z: number; dist: number } | null }
 export interface Objective { text: string; sub?: string; x?: number; z?: number }
 
 export interface Game extends Ctx {
@@ -113,6 +115,8 @@ export interface Game extends Ctx {
   shake(k: number): void;
   /** Look at this for a moment (door boarding, otters, new unlock). Ends by itself. */
   glance(x: number, y: number, z: number, seconds: number): void;
+  /** On foot: turn the view there while the player does not look around. Call every frame. */
+  face(x: number, z: number): void;
   /** One of the lines for a situation; falls back silently when nobody has one or it was just used. pos = in the street. */
   /** false = nobody had anything to say. */ say(sit: Situation, who?: SpeakerKind, pos?: { x: number; y: number; z: number }): boolean;
   money(delta: number, why: string): void;

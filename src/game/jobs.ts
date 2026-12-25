@@ -2,6 +2,7 @@
 import type { Game, Jobs } from './api';
 import { charter } from './jobs/charter';
 import { express } from './jobs/express';
+import { createGuide } from './jobs/guide';
 import { Desk, KINDS, pick, type Draw, type Job, type Kind } from './jobs/kit';
 import { lost } from './jobs/lost';
 import { race } from './jobs/race';
@@ -18,7 +19,7 @@ export interface JobsPlus extends Jobs { readonly desk: Desk | null; readonly ro
 
 const OFF = 'Off service';
 export function createJobs(g: Game): JobsPlus {
-  const roads = createRoads(g), old: { desk: Desk; t: number }[] = [], errors: string[] = []; let desk: Desk | null = null, job: Job | null = null, wait = FIRST, still = 0, gain = 0, idle = 0, aims: { x: number; z: number; near: number; best: number }[] = [], was: Kind | '' = '', goal: Desk['at'] = null, heard = -9, shown = OFF, px = 0, pz = 0, on = false;
+  const roads = createRoads(g), guide = createGuide(g, roads), old: { desk: Desk; t: number }[] = [], errors: string[] = []; let desk: Desk | null = null, job: Job | null = null, wait = FIRST, still = 0, gain = 0, idle = 0, aims: { x: number; z: number; near: number; best: number }[] = [], was: Kind | '' = '', goal: Desk['at'] = null, heard = -9, shown = OFF, px = 0, pz = 0, on = false;
   const between = (l: number[]) => l[0] + g.random() * (l[1] - l[0]);
   const sign = (t: string) => { if (t !== shown && !g.shift.route) g.bus.model.setBlind('', t); shown = t; };
   /** A fresh start: nothing of ours is left anywhere. */
@@ -40,16 +41,17 @@ export function createJobs(g: Game): JobsPlus {
   }
 
   const self: JobsPlus = {
-    blips: [], roads, errors, kinds: KINDS, get desk() { return desk; }, get wait() { return wait; }, get busy() { return !!desk; }, get cup() { return !!desk?.cup; },
+    blips: [], get way() { return guide.line; }, get lead() { return guide.lead; }, roads, errors, kinds: KINDS, get desk() { return desk; }, get wait() { return wait; }, get busy() { return !!desk; }, get cup() { return !!desk?.cup; },
     force(k) { if (g.mode !== 'drive' || g.shift.route) return false; wipe(); return call(k); }, stop: wipe,
     update(dt) {
-      if (g.mode !== 'drive' || g.shift.route) { if (on) { on = false; wipe(); self.blips = NONE; } return; }
-      const b = g.bus, jump = Math.hypot(b.x - px, b.z - pz) > 30; px = b.x; pz = b.z; if (!on || jump) { wipe(); on = true; wait = FIRST; still = 0; return; } // put somewhere else: a new day
+      if (g.mode !== 'drive' || g.shift.route) { if (on) { on = false; wipe(); self.blips = NONE; } guide.update(null, dt); return; }
+      const b = g.bus, jump = Math.hypot(b.x - px, b.z - pz) > 150 /* less is the tow truck: the job goes on */; px = b.x; pz = b.z; if (!on || jump) { wipe(); on = true; wait = FIRST; still = 0; return; } // put somewhere else: a new day
       for (let i = old.length - 1; i >= 0; i--) { const o = old[i]; o.desk.step(dt); if ((o.t += dt) > 6 && (o.t > 45 || o.desk.cast.out)) { o.desk.clear(); old.splice(i, 1); } }
       if (desk && job) {
         try { choice(desk, dt); if (desk && desk.phase !== 'over') { job.step(dt); desk.step(dt); } } catch (e) { errors.push(String(e)); console.error('[jobs]', e); wipe(); wait = between(NEXT); }
-        if (desk?.phase === 'over') close(BREATHER); self.blips = desk?.blips ?? NONE; return;
+        if (desk?.phase === 'over') close(BREATHER); guide.update(desk, dt); self.blips = desk?.blips ?? NONE; return;
       }
+      guide.update(null, dt);
       // Quiet: nobody is after the bus, nothing is going on, and somebody is at the wheel
       still = Math.abs(b.speed) > 0.5 ? 0 : still + dt; if (still < 25) wait -= dt; if (wait > 0 || g.time - heard < 3.5 /* one voice at a time */ || g.happen.current || g.traffic.chasing < Infinity || b.hold || g.coach.tutorial || g.view === 'walk') return;
       const l = KINDS.filter((k) => k !== was); if (!call(pick(g, l))) wait = 1.5; // no place for that one here: another kind in a moment

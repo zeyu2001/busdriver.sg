@@ -97,19 +97,19 @@ function ring(g: CanvasRenderingContext2D, x: number, y: number, r: number, c: s
 function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string, ring: string, lw: number) { g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fillStyle = fill; g.fill(); g.lineWidth = lw; g.strokeStyle = ring; g.stroke(); }
 
 export function createMini(dir: Directory, canvas: HTMLCanvasElement) {
-  const g = canvas.getContext('2d')!, w = dir.world, stopById = new Map(w.stops.map((s) => [s.id, s])); let lx = NaN, lz = NaN, lh = NaN, lr = 130, ln = -2, px = 0, age = 0, dirty = true, size = 0;
+  const g = canvas.getContext('2d')!, w = dir.world, stopById = new Map(w.stops.map((s) => [s.id, s])); let lx = NaN, lz = NaN, lh = NaN, lr = 130, ln = -2, px = 0, age = 0, dirty = true, size = 0, lw: RouteDef | null = null;
   dir.onTile = () => (dirty = true);
   return {
     resize(css: number) { if (css === size) return; size = css; px = Math.round(css * Math.min(devicePixelRatio || 1, 2)); canvas.width = canvas.height = px; dirty = true; },
     touch() { dirty = true; },
     draw(s: HudState, blips: readonly Blip[], dt: number, every: number) {
       if (!px) return; age += dt; const next = s.route?.next ?? -1, want = s.mode === 'walk' ? 85 : 120 + clamp(s.speed, 0, 70) * 0.9; lr += (want - lr) * Math.min(1, dt * 0.8);
-      if (!dirty && next === ln && Math.abs(s.x - lx) + Math.abs(s.z - lz) < 0.12 && Math.abs(wrap(s.heading - lh)) < 0.004) return; if (age < every) return; age = 0; dirty = false; lx = s.x; lz = s.z; lh = s.heading; ln = next;
+      if (s.way !== lw) { lw = s.way; dirty = true; } if (!dirty && next === ln && Math.abs(s.x - lx) + Math.abs(s.z - lz) < 0.12 && Math.abs(wrap(s.heading - lh)) < 0.004) return; if (age < every) return; age = 0; dirty = false; lx = s.x; lz = s.z; lh = s.heading; ln = next;
       const R = px / 2, k = R / lr, rot = s.heading - Math.PI, u = px / 170; // u: one css pixel at the desktop size
       const ahead = s.mode === 'walk' ? 0 : lr * 0.28; // look further ahead than behind
       g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#ece5d3'; g.fillRect(0, 0, px, px); g.translate(R, R + ahead * k); g.rotate(rot); g.scale(k, k); g.translate(-s.x, -s.z);
       dir.draw(g, s.x + Math.sin(s.heading) * ahead, s.z + Math.cos(s.heading) * ahead, lr, lr, (px / 2) / 120);
-      if (s.route) { const p = routePath(s.route.def); g.lineJoin = g.lineCap = 'round'; g.lineWidth = 7 * u / k; g.strokeStyle = '#fff'; g.stroke(p); g.lineWidth = 4.4 * u / k; g.strokeStyle = s.route.def.colour; g.stroke(p); }
+      if (s.route) { const p = routePath(s.route.def); g.lineJoin = g.lineCap = 'round'; g.lineWidth = 7 * u / k; g.strokeStyle = '#fff'; g.stroke(p); g.lineWidth = 4.4 * u / k; g.strokeStyle = s.route.def.colour; g.stroke(p); } else if (s.way) { const p = routePath(s.way); g.lineJoin = g.lineCap = 'round'; g.lineWidth = 7 * u / k; g.strokeStyle = '#fff'; g.stroke(p); g.lineWidth = 4.4 * u / k; g.strokeStyle = s.way.colour; g.stroke(p); }
       g.setTransform(1, 0, 0, 1, 0, 0); const c = Math.cos(rot), n = Math.sin(rot), Y = R + ahead * k;
       const at = (x: number, z: number, pin: boolean): [number, number] | null => { const dx = (x - s.x) * k, dz = (z - s.z) * k; let X = R + dx * c - dz * n, Z = Y + dx * n + dz * c; const d = Math.hypot(X - R, Z - R), lim = R - 11 * u; if (d > lim) { if (!pin) return null; X = R + ((X - R) / d) * lim; Z = R + ((Z - R) / d) * lim; } return [X, Z]; };
       if (s.route) { const r = s.route; r.def.stops.forEach((id, i) => { const st = stopById.get(id); if (!st || i === r.next) return; const p = at(st.bx, st.bz, false); if (p) dot(g, p[0], p[1], 3.6 * u, i < r.next ? r.def.colour : '#fff', r.def.colour, 2 * u); });
@@ -138,6 +138,7 @@ export function createFullMap(root: HTMLElement, dir: Directory, input: Input, e
     raf = 0; if (el.hidden) return; const b = w.bounds; cx = clamp(cx, b.minX, b.maxX); cz = clamp(cz, b.minZ, b.maxZ); const k = zoom * D, sx = (x: number) => (x - cx) * zoom + W / 2, sz = (z: number) => (z - cz) * zoom + H / 2;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#ece5d3'; g.fillRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, cv.width / 2 - cx * k, cv.height / 2 - cz * k);
     dir.draw(g, cx, cz, W / 2 / zoom, H / 2 / zoom, Math.pow(2, Math.round(Math.log2(k * 1.15)))); const R = st?.route;
+    if (!R && st?.way) { const p = routePath(st.way); g.lineJoin = g.lineCap = 'round'; g.lineWidth = 9 / zoom; g.strokeStyle = '#fff'; g.stroke(p); g.lineWidth = 5.5 / zoom; g.strokeStyle = st.way.colour; g.stroke(p); }
     if (R) { const p = routePath(R.def); g.lineJoin = g.lineCap = 'round'; g.lineWidth = 9 / zoom; g.strokeStyle = '#fff'; g.stroke(p); g.lineWidth = 5.5 / zoom; g.strokeStyle = R.def.colour; g.stroke(p); }
     g.setTransform(D, 0, 0, D, 0, 0);
     const taken: [number, number, number, number][] = [[0, 0, 260, 66], [W - 70, 0, W, 240], [W - 190, H - 56, W, H - 24]];
@@ -169,7 +170,7 @@ export function createFullMap(root: HTMLElement, dir: Directory, input: Input, e
     show(s: HudState, bl: readonly Blip[]) {
       if (!el.hidden) return; st = s; blips = bl; dir.prepareLabels(); markRoute(s.route?.def ?? null); el.hidden = false; cx = s.x; cz = s.z; size(); zoom = clamp(W < 600 ? 0.42 : 0.6, minZoom(), 2.4);
       where.textContent = [s.road, s.district].filter(Boolean).join(', ');
-      foot.innerHTML = (s.route ? `<span><i style="background:${esc(s.route.def.colour)}"></i>Service ${esc(s.route.def.service)}</span>` : '') + [...new Set(bl.map((b) => b.kind))].map((k) => `<span><i style="background:${BLIP[k] ?? '#1b78a8'}"></i>${({ cat: 'A cat, somewhere', collect: 'Something to find', mission: 'Job', objective: 'Go here', food: 'Food', mrt: 'MRT', landmark: 'Landmark', bus: 'Your bus' } as Record<string, string>)[k] ?? esc(k)}</span>`).join('');
+      foot.innerHTML = (s.route ? `<span><i style="background:${esc(s.route.def.colour)}"></i>Service ${esc(s.route.def.service)}</span>` : '') + [...new Set(bl.map((b) => b.kind))].map((k) => `<span><i style="background:${BLIP[k] ?? '#1b78a8'}"></i>${({ cat: 'A cat, somewhere', collect: 'Something to find', mission: 'Job', objective: 'Go here', food: 'Food', mrt: 'MRT', landmark: 'Landmark', bus: 'Your bus', person: 'Somebody needs help' } as Record<string, string>)[k] ?? esc(k)}</span>`).join('');
       input.capture((k) => { const d = 70 / zoom; if (k === 'back' || k === 'map' || k === 'pause') me.hide(); else if (k === 'left') { cx -= d; ask(); } else if (k === 'right') { cx += d; ask(); } else if (k === 'up') { cz -= d; ask(); } else if (k === 'down') { cz += d; ask(); } else if (k === 'ok') zoomBy(1.5); else if (k === 'use') zoomBy(1 / 1.5); });
       cv.focus({ preventScroll: true }); events.emit('ui:open', { panel: 'map' });
     },

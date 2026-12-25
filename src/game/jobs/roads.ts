@@ -42,6 +42,9 @@ export function createRoads(g: Game) {
     /** The way the bus is on, or null: car park, motorway, middle of a park. */
     here(): At | null { const b = g.bus, n = W.nearestEdge(b.x, b.z, 16, b.heading, b.y); if (!n) return null; const dir = Math.cos(n.heading - b.heading) >= 0 ? 1 : -1, way = wayOf(n.edge.id, dir); return (dir === 1 ? n.edge.lanesF : n.edge.lanesB) ? { way, along: dir === 1 ? n.s : n.edge.len - n.s } : null; },
     at,
+    /** Places on the road network beside a point, both directions of its street. */
+    beside(x: number, z: number): At[] { const n = W.nearestEdge(x, z, 30, undefined, 0); return n ? ([1, -1] as const).filter((d) => live[wayOf(n.edge.id, d)]).map((d) => ({ way: wayOf(n.edge.id, d), along: d === 1 ? n.s : n.edge.len - n.s })) : []; },
+    /** Metres by road from the start of the last search, -1 = not found. */ metres,
     /** Look at every street within so many metres of a. Small streets count longer: a bus takes the big one if it can. */
     search(a: At, max: number) {
       run++; start = a; heap.length = 0; const go = (w: number, d: number, c: number, f: number) => { if (seen[w] === run && cost[w] <= c) return; seen[w] = run; dist[w] = d; cost[w] = c; from[w] = f; push(w); };

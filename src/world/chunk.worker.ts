@@ -62,6 +62,10 @@ function build(key: string, r: Rec) {
   const add = (name: string, m: Mesh) => { if (m.i.length) { out[name] = m.out() as Buf; } };
   const road = new Mesh(), walk = new Mesh(), plaza = new Mesh(), grass = new Mesh(), water = new Mesh(), kerb = new Mesh(), con = new Mesh(), paint = new Mesh(true), lanes = new Mesh(true);
   flat(road, r.r, 0); flat(walk, r.w, 0.15); flat(plaza, r.p, 0.146); flat(grass, r.g, 0.12); flat(grass, r.m, 0.16); flat(water, r.a, -1.8);
+  // The pieces of ground were simplified one by one, so hair-thin cracks are left between them. A narrow strip lies under every seam that is not a kerb or a quay.
+  for (const rs of [...r.w, ...r.p] as number[][][]) for (const l of rs) { const p = dec(l), k = p.length; for (let i = 0; i < k; i += 2) { const x0 = p[i], z0 = p[i + 1], x1 = p[(i + 2) % k], z1 = p[(i + 3) % k], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.05) continue; const ex = (x1 - x0) / L, ez = (z1 - z0) / L, nx = ez * 0.09, nz = -ex * 0.09;
+    let hard = false; for (const u of [0.1, 0.5, 0.9]) for (const s of [-6, 6]) { const v = surf(x0 + (x1 - x0) * u + nx * s, z0 + (z1 - z0) * u + nz * s); if (v === 1 || v === 4) hard = true; } if (hard) continue;
+    const X0 = x0 - ex * 0.05, Z0 = z0 - ez * 0.05, X1 = x1 + ex * 0.05, Z1 = z1 + ez * 0.05, a = walk.v(X0 + nx, 0.112, Z0 + nz), b = walk.v(X1 + nx, 0.112, Z1 + nz), c = walk.v(X1 - nx, 0.112, Z1 - nz), d = walk.v(X0 - nx, 0.112, Z0 - nz); walk.quad(b, a, d, c); } }
   for (const l of r.kb as number[][]) { const p = dec(l); let vote = 0; for (let i = 0; i + 3 < p.length && i < 24; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], L = Math.hypot(dx, dz); if (L < 0.4) continue; const mx = (p[i] + p[i + 2]) / 2, mz = (p[i + 1] + p[i + 3]) / 2, k = 0.8 / L, a = surf(mx + dz * k, mz - dx * k), b = surf(mx - dz * k, mz + dx * k); vote += (b === 1 ? L : 0) - (a === 1 ? L : 0); } ledge(kerb, p, 0, 0.158, 0.2, vote >= 0 ? 1 : -1); }
   for (const l of r.bk as number[][]) ledge(con, dec(l), -2.6, 0.15, 0, 1, true);
   for (const l of r.ds as number[][]) ledge(con, dec(l), -0.95, 0.15, 0, 1, true);

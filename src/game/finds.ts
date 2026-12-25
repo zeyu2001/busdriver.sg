@@ -1,8 +1,10 @@
 // Everything there is to find in the city: tokens on the road, tissue packets, cats, old tickets, drinks and postcards. The parts are in finds/.
+import type { PedKind, PersonHandle } from '../core/types';
 import type { Finds, Game } from './api';
 import type { AlbumSet } from '../ui/menus';
 import type { Blip } from '../ui/hud';
 import { createBurst } from './finds/burst';
+import { createRoll } from './finds/roll';
 import { createCards } from './finds/cards';
 import { createCats } from './finds/cats';
 import { createCoins, MILES } from './finds/coins';
@@ -20,12 +22,15 @@ const PAY: Record<SetId, number> = { tokens: 0, tissue: 0.5, cats: 2, tickets: 3
 const OWN = { horn: 'horns', livery: 'liveries', ornament: 'ornaments' } as const;
 const HEAD: Record<SetId, string> = { tokens: '', tissue: 'Choped!', cats: 'New friend', tickets: 'On the back of the ticket', kopi: 'In the kopi-dex', postcards: 'Postcard' };
 const CAUGHT: Record<string, string> = { lion: 'The lion looked straight at you. Huat ah!', otters: 'Otter family portrait. Nobody blinked.', mynahs: 'Mynahs. They want a share of the profit.', icecream: 'Ice cream uncle. One dollar fifty, still.', cat: 'The cat did not agree to this photo.', roadworks: 'Six men, one shovel. A classic.', marshal: 'Uncle directing traffic. Nobody asked, everybody obeys.', stalled: 'Send to the group chat. Caption: sian.', trolley: 'A trolley, far from home.', tourist: 'A photo of somebody taking a photo.', flood: 'Ponding. Not flood. Ponding.' };
+const TITLE: Record<string, string> = { lion: 'Lion dance', otters: 'Otters', mynahs: 'Mynahs', icecream: 'Ice cream uncle', cat: 'Cat on the road', roadworks: 'Roadworks', marshal: 'Uncle traffic police', stalled: 'Breakdown', trolley: 'Trolley', tourist: 'Tourist', flood: 'Ponding', lizard: 'Monitor lizard', queue: 'A queue', uncle: 'Uncle on wheels', wedding: 'Wedding car', sofa: 'Sofa', duck: 'The duck' };
+const WHO: Partial<Record<PedKind, string>> = { uncle: 'Uncle', auntie: 'Auntie', pakcik: 'Pakcik', makcik: 'Makcik', anneh: 'Anneh', akka: 'Akka', student_m: 'Student', student_f: 'Student', nsf: 'Recruit', office_m: 'Office guy', office_f: 'Office lady', tourist: 'Tourist', kid: 'Kid', worker: 'Worker' };
+const POSE = ['Eyes closed. Classic.', 'Peace sign. Of course.', '“Send me later, okay?”', 'Good angle. They never knew.', '“Take again. My face very big.”'];
 const NOTHING = ['Nice photo of the traffic.', 'Very artistic. Mostly road.', 'One finger in the picture. Try again.', 'Good photo of a tree. We have many.'];
 const COINS = ['Twenty cents, found on the road. Finders keepers.', 'The coin box is getting heavy.', 'Pocket full. Please wear a belt.', 'The bank uncle knows your face already.', 'The coin machine asked you for change.', 'A thousand tokens. Somebody please count again.'];
 const REACH = 1.9, LOOK = 0.25;
 
 export function createFinds(g: Game): FindsPlus {
-  const saved = g.save.collected, list = (s: SetId) => (saved[s] ??= []), known = (s: SetId, id: string) => list(s).includes(id), burst = createBurst(g.scene), shelf = createShelf(g);
+  const saved = g.save.collected, list = (s: SetId) => (saved[s] ??= []), known = (s: SetId, id: string) => list(s).includes(id), burst = createBurst(g.scene), shelf = createShelf(g), roll = createRoll(g);
   const item = (t: Thing) => ({ id: t.id, name: t.name, text: t.text, hint: t.hint });
   const sets: (AlbumSet & { id: SetId })[] = [
     { id: 'tokens', name: 'Bus tokens', items: MILES.map((n) => ({ id: 't' + n, name: n === 1 ? 'First token' : `${n} tokens`, icon: coin(n), text: COINS[MILES.indexOf(n)], hint: n === 1 ? 'Golden, floating, right on the road. Just drive.' : `${n} in total. They come back after ten minutes.` })) },
@@ -68,7 +73,7 @@ export function createFinds(g: Game): FindsPlus {
   function touch(i: Item) {
     if (i.kind === 'token') { coins.touch(i); count(); return; }
     if (i.kind === 'cat') { if (found('cats', cats.of(i))) cats.greet(i); return; }
-    const tissue = i.kind === 'tissue', t = (tissue ? TISSUE : TICKETS).find((x) => x.id === i.id)!; shelf.hide(i); burst.pop('coin', i.x, g.world.groundY(i.x, i.z) + i.y + 1, i.z, 8, tissue ? 0x7cc4ea : 0xf6c13a, 0, 0, 3.4); found(tissue ? 'tissue' : 'tickets', t); if (tissue && g.random() < 0.3) g.say('tissue_chope');
+    const tissue = i.kind === 'tissue', t = (tissue ? TISSUE : TICKETS).find((x) => x.id === i.id)!; shelf.hide(i); burst.pop(tissue ? 'paper' : 'coin', i.x, g.world.groundY(i.x, i.z) + i.y + 1, i.z, tissue ? 7 : 8, tissue ? 0xffffff : 0xf6c13a, 0, 0, tissue ? 2.2 : 3.4); found(tissue ? 'tissue' : 'tickets', t); if (tissue && g.random() < 0.3) g.say('tissue_chope');
   }
 
   // ---- the map: tokens for the driver, small things for the walker, cats only as "somewhere here"
@@ -80,13 +85,20 @@ export function createFinds(g: Game): FindsPlus {
     if (walk) for (const l of cats.live) if (!known('cats', l.cat.id) && Math.hypot(l.item.x - g.px, l.item.z - g.pz) < 60) blips.push({ x: l.item.x + Math.sin(l.cat.x) * 9, z: l.item.z + Math.cos(l.cat.x) * 9, kind: 'cat', label: 'A cat, somewhere here' });
   }
 
+  /** Somebody in front of the camera, near the middle. */
+  const face = () => { const c = g.camera, m = c.matrixWorldInverse.elements; let best: PersonHandle | null = null, bd = 15; for (let k = 3; k < 14; k += 3) { const x = c.position.x - m[2] * k * 1, z = c.position.z - m[10] * k; const p = g.peds.near(x, z, 1.6); if (!p) continue; const d = Math.hypot(p.x - c.position.x, p.z - c.position.z); if (d < bd && roll.frame({ x: p.x, y: p.y, z: p.z, size: 1.7 }) > 1) { bd = d; best = p; } } return best; };
   function photo() {
-    if (!g.input.pressed('photo')) return; shot = 0.8; g.hud.flash('photo'); g.audio?.play('shutter'); const p = cards.snap(); if (p && p !== 'old') found('postcards', p); else if (!p && g.happen.spot && CAUGHT[g.happen.current ?? '']) { const k = g.happen.current!; if (!caught.has(k)) { caught.add(k); g.points(25, 'Good photo'); } g.hud.toast(CAUGHT[k], '', 'info'); } else if (g.happen.current !== 'flypast' && g.happen.current !== 'fireworks') g.hud.toast(p ? 'Got that one already' : NOTHING[Math.floor(g.random() * NOTHING.length)], '', 'info');
+    if (!g.input.pressed('photo')) return; shot = 0.8; const p = cards.snap(), now = g.happen.spot && CAUGHT[g.happen.current ?? ''] ? g.happen.current! : ''; if (g.happen.current === 'flypast' || g.happen.current === 'fireworks') return; // those are looked for in the sky: party.ts
+    if (now) { const f = g.happen.spot!; roll.shoot(TITLE[now] ?? now, CAUGHT[now], { x: f.x, y: g.world.groundY(f.x, f.z, g.bus.y), z: f.z, size: 1.8 }); return; }
+    if (p) { roll.shoot(p.name, known('postcards', p.id) ? '' : p.text, { x: p.x, y: 0, z: p.z, size: p.h }); found('postcards', p); return; }
+    const cat = cats.live.find((l) => l.item.ref && !l.fled && Math.hypot(l.item.x - g.px, l.item.z - g.pz) < 14 && roll.frame({ x: l.item.x, y: g.world.groundY(l.item.x, l.item.z), z: l.item.z, size: 0.5 }) > 1); if (cat) { roll.shoot(cat.cat.name, 'The cat knows its good side.', { x: cat.item.x, y: g.world.groundY(cat.item.x, cat.item.z), z: cat.item.z, size: 1.2 }); return; }
+    const who = g.view === 'walk' ? face() : null; if (who) { roll.shoot(WHO[who.kind] ?? 'Somebody', POSE[Math.floor(g.random() * POSE.length)], { x: who.x, y: who.y, z: who.z, size: 1.7 }); if (who.anim === 'idle') who.anim = 'wave'; return; }
+    roll.shoot(g.world.district(g.px, g.pz) || 'Singapore', NOTHING[Math.floor(g.random() * NOTHING.length)], null);
   }
   const drink = (id: string) => { const d = DRINKS.find((x) => x.id === id); if (d) found('kopi', d); }; onDrink.push(drink);
-  let t = 0, k = 0, shot = 0; const caught = new Set<string>(); const loc = { x: 0, z: 0 };
+  let t = 0, k = 0, shot = 0; const loc = { x: 0, z: 0 };
   return {
-    sets, blips, drink,
+    sets, blips, drink, roll,
     update(dt) {
       const play = g.mode === 'drive' || g.mode === 'walk', due = (t -= dt) <= 0; if (due) { t = LOOK; shelf.look(); } if (!play) return; // behind the title the things already stand there
       if (due) { coins.look(); cards.look(); lead(); if (++k % 2) mark(); } if (shot > 0) shot -= dt; else photo(); burst.update(dt); coins.update(dt); cats.update(dt);

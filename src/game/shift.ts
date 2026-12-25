@@ -30,7 +30,7 @@ export function createShift(g: Game): Shift {
   let track: Track | null = null, plan: Float32Array = new Float32Array(1), phase: 'off' | 'drive' | 'serve' | 'end' = 'off', first = 0, clock = 0, real = 0, moving = false, origin = 0;
   let light = 0, near = -1, scanT = 0, lostT = 0, lost = false, endT = 0, doneT = 0, openT = 0, hintT = 0, shut = false, part = 0, partT = 0, boarded = 0, sx = 0, sz = 0, runT = 0, odo0 = 0, beam: PropRef | null = null, jamT = 0;
   let slosh = 0, smooth = 0, sum = 0, sumT = 0, chain = 0, chainT = 0, closeT = 0, touchT = 0, shaves = 0, fares = 0, onTime = 0, pace = 0 /* speed when the braking began */, lateSaid = 0, ripple = { brake: 0, turn: 0 };
-  let tally = blankTally(), before: Kept | null = null; const close = new Map<Car, number>(), loc = { x: 0, z: 0 }, q = { x: 0, y: 0, z: 0, heading: 0 }, rel = { along: 0, across: 0, angle: 0 };
+  let tally = blankTally(), before: Kept | null = null; const close = new Map<Car, number>(), loc = { x: 0, z: 0 }, q = { x: 0, y: 0, z: 0, heading: 0 }, rel = { along: 0, across: 0, angle: 0 }, ahead = { x: 0, z: 0, dist: 0 };
 
   const stopAt = (i: number): BusStop => g.world.stops[self.route!.stops[i]], count = () => self.route!.stops.length, here = () => stopName(stopAt(Math.min(self.next, count() - 1)).name);
   const planAt = (s: number) => { const k = clamp(s / STEP, 0, plan.length - 1.001), i = Math.floor(k); return plan[i] + (plan[i + 1] - plan[i]) * (k - i); };
@@ -148,6 +148,7 @@ export function createShift(g: Game): Shift {
       if (!(doneT > 0) || self.next >= count() - 1) return before; const k = kept(); k.next++; if (self.late <= LATE) k.n[7]++; return k; // everybody is on board: this stop is done
     },
     get signal() { const l = phase === 'drive' ? track?.lights[light] : null; return l && l.s - self.along < 32 && self.off < 8 && Math.abs(g.bus.speed) < 4 ? g.world.signalState(l.node, l.heading) : null; },
+    get lead() { const S = track?.route.stopS, left = S && phase === 'drive' && !lost && self.off < 25 ? S[self.next] - self.along : 0; if (left < 45) return null; track!.at(Math.min(S![self.next], self.along + 42 + Math.abs(g.bus.speed) * 1.6), q); ahead.x = q.x; ahead.z = q.z; ahead.dist = left; return ahead; },
     dock(n, why) { if (phase === 'off' || phase === 'end') { g.money(-n, why); return; } tally.fines += n; g.events.emit('money', { delta: -n, total: g.save.money, why: `${why}, from your pay` }); },
     past() { if (phase !== 'drive' || !self.route) return 0; const r = measure(stopAt(self.next)); return r.along > 2.2 && r.along < 26 && Math.abs(r.across) < 6 && Math.abs(r.angle) < 0.8 ? r.along : 0; },
     start(route: RouteDef, from = 0, again?: unknown) {

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Game } from '../api';
 import { POSTCARDS, type Postcard } from './things';
-export interface Cards { /** Four times a second. */ look(): void; /** What the photo shows: a new landmark, one already in the album, or nothing. */ snap(): Postcard | 'old' | null }
+export interface Cards { /** Four times a second. */ look(): void; /** The landmark in the picture, first one that is not in the album yet. */ snap(): Postcard | null }
 
 export function createCards(g: Game, known: (id: string) => boolean, found: (p: Postcard) => void): Cards {
   const dir = new THREE.Vector3(), hit = { x: 0, z: 0, nx: 0, nz: 0, hit: null as null | 'building' | 'prop' | 'tree' }; let on: Postcard | null = null, held = 0;
@@ -19,6 +19,6 @@ export function createCards(g: Game, known: (id: string) => boolean, found: (p: 
     look() {
       if (on && !test(on, false)) on = null; if (!on) { held = 0; for (const p of POSTCARDS) if (!known(p.id) && Math.hypot(p.x - g.px, p.z - g.pz) < p.near + 20 && test(p, false)) { on = p; break; } } else if (++held >= 4) { found(on); on = null; }
     },
-    snap() { let old = false, best: Postcard | null = null, bd = 1e9; for (const p of POSTCARDS) { const d = Math.hypot(p.x - g.px, p.z - g.pz) / p.far; if (d > 1.1 || d > bd || !test(p, true)) continue; if (known(p.id)) old = true; else { best = p; bd = d; } } return best ?? (old ? 'old' : null); },
+    snap() { let best: Postcard | null = null, bd = 1e9; for (const p of POSTCARDS) { const d = Math.hypot(p.x - g.px, p.z - g.pz) / p.far + (known(p.id) ? 2 : 0); if (d > 3.1 || d > bd || !test(p, true)) continue; best = p; bd = d; } return best; },
   };
 }
