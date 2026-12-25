@@ -24,7 +24,7 @@ npm run preview    # http://localhost:5181, serves dist/
 
 The title screen tours the city: every service has its own short film (`src/game/films.ts`), and picking a number plays that one. All eight services can be driven from the start: pick a number on the title screen, or **Change route** in the pause menu. Stars are kept per service.
 
-**Free roam** has no timetable, but Auntie Mei calls with paid jobs: charters, a lost ah ma, a race against Uncle Seng, city tours, hot soup to deliver. Drive there to take one, drive away to drop it (`src/game/jobs/`). The way along the roads is drawn on both maps, and the arrow follows it.
+**Free roam** has no timetable, but Auntie Mei calls with paid jobs: charters, a lost ah ma, a race against Uncle Seng, city tours, hot soup to deliver. Drive there to take one, drive away to drop it (`src/game/jobs/`). The way along the roads is drawn on both maps, and the arrow follows it; following it takes the job. The line avoids corners a bus can hardly take.
 
 **Speeding** gets you flashed: a grey photo in the post and a small fine. Get flashed again soon after and the police come; stop for the ticket or lose them (`src/game/law.ts`). Fines never take more than $14 a minute.
 

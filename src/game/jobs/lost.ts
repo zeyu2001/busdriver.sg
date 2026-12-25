@@ -24,13 +24,13 @@ export const lost: Draw = (d: Desk) => {
   for (let k = 0; k < 60 && spots.length < 3 && all.length; k++) { const o = pick(g, all); if (!spots.some((q) => q.c === o.c || nameOf(q.s) === nameOf(o.s) || Math.hypot(q.s.stop.bx - o.s.stop.bx, q.s.stop.bz - o.s.stop.bz) < 210)) spots.push({ s: o.s, c: o.c!, who: null, done: false }); } if (spots.length < 3) return null;
   const her = pick(g, spots), hers = her.s.stop; R.search(R.at(hers), 750); const near = R.stands(280, 650), flats = near.filter((s) => clueOf(s) === 'flats'); if (!near.length) return null; const home = pick(g, flats.length ? flats : near), there = home.stop;
   const crew = new Riders(g, d.cast, ['auntie']), first = pick(g, OTHERS), people = [first, pick(g, OTHERS.filter((o) => o !== first))]; d.crews.push(crew);
-  let stage: 'search' | 'fetch' | 'home' = 'search', wrong = 0, next = spots[0], lookT = 0, turnT = 0, tired = 220, call = 0, half = 0, ride = 0;
+  let stage: 'search' | 'fetch' | 'home' = 'search', wrong = 0, next = spots[0], lookT = 0, turnT = 0, tired = Math.max(230, 60 + Math.max(...spots.map((q) => q.s.d)) * 0.22) /* seconds: enough to reach the farthest one by road */, call = 0, half = 0, ride = 0;
   /** The arrow goes to the nearest place that is left. Which one is right the player has to say. */
   const aim = (always: boolean) => { const was = next; if (!always && g.time < turnT) return; for (const q of spots) if (!q.done && (next.done || d.far(q.s.stop) < d.far(next.s.stop) * 0.75)) next = q; if (next !== was) turnT = g.time + 5; if (always || next !== was) d.goal(`Find the ah ma: ${CLUES[her.c][1]}`, { x: next.s.stop.bx, z: next.s.stop.bz }, wrong > 1 ? `It must be ${nameOf(next.s)}` : `Is it ${nameOf(next.s)}?`, !always); };
   const blips = () => { d.blips.length = 0; for (const q of spots) if (!q.done) d.blips.push({ x: q.s.stop.bx, z: q.s.stop.bz, kind: 'mission', label: `Ah ma? ${nameOf(q.s)}` }); };
   /** Somebody else stands at a wrong place, and has an answer. */
   const other = (q: (typeof spots)[number]) => { const s = q.s.stop, a = Math.sin(s.heading), b = Math.cos(s.heading), o = people[wrong % 2]; if (!q.who && (q.who = d.cast.person(o[0], s.bx + b * 3.3 + a * 5, s.bz - a * 3.3 + b * 5, s.heading - 1.57, 'wave'))) q.who.solid = false; };
-  const no = (q: (typeof spots)[number]) => { const o = people[wrong % 2]; q.done = true; wrong++; tired = Math.max(tired, d.t + 130); d.left = Infinity; /* every guess buys time for the next */ blips(); d.tell(o[1], o[2], q.who?.h); if (wrong === 1) call = 4.5; aim(true); };
+  const no = (q: (typeof spots)[number]) => { const o = people[wrong % 2]; q.done = true; wrong++; tired = Math.max(tired, d.t + 50 + Math.max(0, ...spots.filter((o) => !o.done).map((o) => d.far(o.s.stop))) * 0.28); d.left = Infinity; /* every guess buys time for the next */ blips(); d.tell(o[1], o[2], q.who?.h); if (wrong === 1) call = 4.5; aim(true); };
   d.mei(`One ah ma took the wrong bus. She does not know where she is, but she says: ${CLUES[her.c][0]}`); blips(); aim(true);
   return {
     no: 'The ah ma found her own way. She says you must be very busy.',

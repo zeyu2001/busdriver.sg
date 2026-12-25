@@ -48,7 +48,7 @@ export function createRoads(g: Game) {
     /** Look at every street within so many metres of a. Small streets count longer: a bus takes the big one if it can. */
     search(a: At, max: number) {
       run++; start = a; heap.length = 0; const go = (w: number, d: number, c: number, f: number) => { if (seen[w] === run && cost[w] <= c) return; seen[w] = run; dist[w] = d; cost[w] = c; from[w] = f; push(w); };
-      const leave = (w: number, d: number, c: number) => { if (d > max) return; for (const k of next[w]) if (live[k]) { const t = Math.abs(wrap(into[k] - away[w])), cls = E[k >> 1].cls; go(k, d, c + (t > 0.6 ? 15 : 0) + E[k >> 1].len * (cls === 5 ? 0.6 : cls === 4 ? 0.1 : 0), w); } };
+      const leave = (w: number, d: number, c: number) => { if (d > max) return; for (const k of next[w]) if (live[k]) { const t = Math.abs(wrap(into[k] - away[w])), cls = E[k >> 1].cls, tight = t > 0.8 && Math.min(E[k >> 1].width, E[w >> 1].width) < 6; go(k, d, c + (t > 0.6 ? 15 : 0) + (tight ? 160 : 0) /* a bus scrapes the wall there: only when there is no other way */ + E[k >> 1].len * (cls === 5 ? 0.6 : cls === 4 ? 0.1 : 0), w); } };
       const e0 = E[a.way >> 1].len - a.along; leave(a.way, e0, e0); const done = new Set<number>(); while (heap.length) { const w = pop(); if (done.has(w)) continue; done.add(w); const L = E[w >> 1].len; leave(w, dist[w] + L, cost[w] + L); }
     },
     /** Bus stops of the last search, min to max metres away. */

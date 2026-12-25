@@ -59,7 +59,7 @@ export function createLife(S: Sim, mind: Mind, mover: Mover): Life {
   }
   function park() { // vans and cars at the kerb of streets nobody drives through
     let n = 0; for (const c of cars) if (c.doing === 'parked') n++; if (n >= Math.round(q.maxCars * 0.12)) return;
-    for (let k = 0; k < 5; k++) { const i = near[(S.rnd() * near.length) | 0]; if (i === undefined) return; const e = E[i]; if (e.cls !== 5 || net.onRoute(i) || e.len < 28 || e.bridge) continue; const d = net.dead(i, 1) ? 1 : e.lanesB && net.dead(i, -1) ? -1 : e.lanesF > 1 && !e.lanesB ? 1 : 0; if (!d || !net.lanes(i, d)) continue;
+    for (let k = 0; k < 5; k++) { const i = near[(S.rnd() * near.length) | 0]; if (i === undefined) return; const e = E[i]; if (e.cls !== 5 || net.onRoute(i) || e.len < 28 || e.width < 6.2 /* a bus must get past */ || e.bridge) continue; const d = net.dead(i, 1) ? 1 : e.lanesB && net.dead(i, -1) ? -1 : e.lanesF > 1 && !e.lanesB ? 1 : 0; if (!d || !net.lanes(i, d)) continue;
       const s = net.lane(i, d, 0), at = 8 + S.rnd() * Math.max(0, s.len - 16), j = Math.min(s.x.length - 1, Math.round((at / s.len) * (s.x.length - 1))); if (s.len < 18 || Math.hypot(s.x[j] - g.px, s.z[j] - g.pz) < 45 || seen(s.x[j], s.y[j], s.z[j]) || s.halts.length || s.cross.some((o) => Math.abs(o.s - at) < 9)) continue;
       const c = make(S.rnd() < 0.45 ? 'van' : S.rnd() < 0.3 ? 'lorry' : 'mpv'); if (!c) return; c.home = s.lw / 2 - c.hw - 0.02; if (!put(c, s, at, 0)) { g.fleet.free(c.h); return; } mind.release(c); c.doing = 'parked'; c.parked = true; cars.push(c); return; }
   }

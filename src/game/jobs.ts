@@ -19,7 +19,7 @@ export interface JobsPlus extends Jobs { readonly desk: Desk | null; readonly ro
 
 const OFF = 'Off service';
 export function createJobs(g: Game): JobsPlus {
-  const roads = createRoads(g), guide = createGuide(g, roads), old: { desk: Desk; t: number }[] = [], errors: string[] = []; let desk: Desk | null = null, job: Job | null = null, wait = FIRST, still = 0, gain = 0, idle = 0, aims: { x: number; z: number; near: number; best: number }[] = [], was: Kind | '' = '', goal: Desk['at'] = null, heard = -9, shown = OFF, px = 0, pz = 0, on = false;
+  const roads = createRoads(g), guide = createGuide(g, roads), old: { desk: Desk; t: number }[] = [], errors: string[] = []; let desk: Desk | null = null, job: Job | null = null, wait = FIRST, still = 0, gain = 0, idle = 0, aims: { x: number; z: number; near: number; best: number }[] = [], was: Kind | '' = '', goal: Desk['at'] = null, road = 1e9 /* the shortest way by road so far */, road0 = 0 /* and at first */, heard = -9, shown = OFF, px = 0, pz = 0, on = false;
   const between = (l: number[]) => l[0] + g.random() * (l[1] - l[0]);
   const sign = (t: string) => { if (t !== shown && !g.shift.route) g.bus.model.setBlind('', t); shown = t; };
   /** A fresh start: nothing of ours is left anywhere. */
@@ -32,12 +32,13 @@ export function createJobs(g: Game): JobsPlus {
     desk = d; job = j; was = k; goal = null; gain = idle = 0; return true;
   }
   /** Places the job sends us to, with the distance at first and the closest so far. Made again when it sends us somewhere else; what was gained by then still counts. */
-  function targets(d: Desk) { const l = d.blips.length ? d.blips : [d.at!]; if (d.at === goal && l.length === aims.length) return; goal = d.at; aims = l.map(({ x, z }) => { const r = Math.hypot(x - g.bus.x, z - g.bus.z); return { x, z, near: r + gain, best: r }; }); }
+  function targets(d: Desk) { const l = d.blips.length ? d.blips : [d.at!]; if (d.at === goal && l.length === aims.length) return; goal = d.at; road = 1e9; road0 = 0; aims = l.map(({ x, z }) => { const r = Math.hypot(x - g.bus.x, z - g.bus.z); return { x, z, near: r + gain, best: r }; }); }
   /** Taken by getting closer, dropped by getting away from it. */
   function choice(d: Desk, dt: number) {
     if (!d.at || !d.early) return; targets(d); let lost = 1e9, r = 1e9, share = 0; gain = 0; for (const a of aims) { const m = Math.hypot(a.x - g.bus.x, a.z - g.bus.z); a.best = Math.min(a.best, m); r = Math.min(r, m); lost = Math.min(lost, m - a.best); gain = Math.max(gain, a.near - m); share = Math.max(share, 1 - m / a.near); }
-    if (d.phase === 'offer') { idle += dt * (Math.abs(g.bus.speed) < 0.5 ? 0.4 : 1); if (gain > 80 || share > 0.25 || r < 60) { d.phase = 'on'; sign(SIGN[d.kind]); d.mei(pick(g, YES)); d.hint(''); } else if (idle > 70 || lost > 220) { d.mei(job!.no); close(NEXT); } }
-    else if (d.phase === 'on' && (lost > 320 || d.t > (d.kind === 'lost' ? 600 : 330) /* the ah ma has her own clock */)) { d.mei(pick(g, AWAY)); close(NEXT); }
+    const by = guide.lead?.dist ?? 1e9; road = Math.min(road, by); if (by < 1e9 && !road0) road0 = by; const onWay = by < 1e9 && by < road + 160; // a detour round a one-way street leads away at first: whoever follows the line is not leaving
+    if (d.phase === 'offer') { idle += dt * (Math.abs(g.bus.speed) < 0.5 ? 0.4 : 1); if (gain > 80 || share > 0.25 || r < 60 || road0 - road > 120 /* follows the line */) { d.phase = 'on'; sign(SIGN[d.kind]); d.mei(pick(g, YES)); d.hint(''); } else if (idle > 70 || (lost > 220 && !onWay)) { d.mei(job!.no); close(NEXT); } }
+    else if (d.phase === 'on' && ((lost > 320 && !onWay) || d.t > (d.kind === 'lost' ? 900 : 330) /* the ah ma has her own clock */)) { d.mei(pick(g, AWAY)); close(NEXT); }
   }
 
   const self: JobsPlus = {
