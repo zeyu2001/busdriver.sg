@@ -28,7 +28,9 @@ The title screen tours the city: every service has its own short film (`src/game
 
 **Speeding** gets you flashed: a grey photo in the post and a small fine. Get flashed again soon after and the police come; stop for the ticket or lose them (`src/game/law.ts`). Fines never take more than $14 a minute.
 
-**Photos** (P, or the camera on foot) get up to three stars for how well somebody or something stands in the picture. The best eighteen are kept in the album on your device (`src/game/finds/roll.ts`).
+**Photos** (P, or the camera on foot) get up to three stars for how well somebody or something stands in the picture. The best eighteen are kept in the album on your device (`src/game/finds/roll.ts`). From the bus the picture is taken through the windscreen and zooms in; get close for the third star.
+
+**Surprises** wait on the road: a monitor lizard with all the time in the world, a queue nobody knows the reason for, the king of the mobility scooters, groomsmen doing push-ups in the bus lane, an uncle on a sofa, a runaway duck, a lion dance, otters and more (`src/game/happen/`). Most of them answer to the horn or to patience. The ones you have not met yet come first, and none comes back within a quarter of an hour.
 
 Leave in the middle of a shift, or lose the page on a phone, and the title screen offers **Continue shift** from the last stop.
 

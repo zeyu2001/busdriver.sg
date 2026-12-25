@@ -117,7 +117,7 @@ export function createShift(g: Game): Shift {
     if (closed && !b.doorsWant && openT > 1.5) { shut = true; if (all) toStop(i + 1); else objective({ text: 'Not everybody is done', sub: 'Open the doors again, or just go' }); } else { shut = false; if (doneT > 0) { if (self.late < -EARLY) objective({ text: 'You are early. Hold here', sub: 'Wait until the timetable catches up' }); else objective({ text: 'Close the doors and go' }); } }
     if (closed && (Math.abs(b.speed) > 1 || Math.hypot(b.x - sx, b.z - sz) > 3)) depart(s, true);
   }
-  const thank = (s: BusStop) => { if (boarded) g.points(3 * boarded, boarded > 1 ? `${boarded} on board` : 'One on board', { x: s.x, y: s.y + 2.6, z: s.z }); boarded = 0; };
+  const thank = (s: BusStop) => { if (boarded) g.points(3 * boarded, boarded > 1 ? `Picked up ${boarded}` : 'Picked up one', { x: s.x, y: s.y + 2.6, z: s.z }); boarded = 0; };
   function depart(s: BusStop, roll: boolean) {
     thank(s);
     const early = roll && self.late < -EARLY, ok = !early && self.late <= LATE; if (ok) onTime++; if (early) { tally.leftEarly = stopName(s.name); g.points(-20, 'Left early'); }

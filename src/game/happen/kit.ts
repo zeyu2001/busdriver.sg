@@ -17,18 +17,22 @@ export interface Spot extends Pt { edge: RoadEdge; s: number; dir: 1 | -1; lanes
 export interface Want { min?: number; max?: number; before?: number; after?: number; lanes?: number; stops?: number; maxW?: number; walk?: boolean; ok?(s: Spot): boolean }
 export interface Tools { g: Game; road: Road; fx: Fx; models: Models; sound: Sounds; cast: Cast; /** Seconds the horn has been down, 0 = quiet. */ horn: number; /** True in the step the horn goes down. */ toot: boolean; /** In the step the horn is let go: how long it was, otherwise 0. */ honk: number; /** Seconds the bus has stood in traffic, away from its stop. */ stood: number; /** Asked for by force(): do not be picky. */ forced: boolean; /** The bus has waited long enough behind this one: finish up, clear the lane. */ hurry: boolean; tell: typeof tell; riders: typeof riders }
 /** One running surprise. step returns true when its story is over; what it left in the street then stays until the player is gone, and rest keeps it alive. */
-export interface Show { step(dt: number): boolean; rest?(dt: number): void; end?(): void }
+export interface Show { /** What one toot is worth, in seconds of waiting; three if not given. */ horn?: number; step(dt: number): boolean; rest?(dt: number): void; end?(): void }
 
 /** weight: 0 = not here, not now; 1 = normal. start gives null when no good place is ahead. */
 export interface Act { id: string; /** Needs a view that few places have: once in some shifts, wherever that view opens. */ scenic?: boolean; weight(t: Tools): number; start(t: Tools): Show | null }
 
 const PEDVOICE: Partial<Record<PedKind, SpeakerKind>> = { kid: 'ahboy', worker: 'anneh', captain: 'uncle' };
 export const voiceOf = (k: PedKind): SpeakerKind => PEDVOICE[k] ?? (k as SpeakerKind);
+/** Something big on the pavement: whoever walks there steps back instead of standing in the middle of it. */
+export const room = (g: Game, x: number, z: number, r: number, dt: number) => { if (Math.random() < dt * 9 && Math.abs(x - g.px) + Math.abs(z - g.pz) < 110) g.peds.scare(x, z, r); };
 /** A written line without a clip. at = who says it, in the street; without it a passenger, or the radio for Auntie Mei. */
 const heard = new Map<string, number>(); let hearing = 0;
 /** Of several wordings the one that was used longest ago, or never. */
 export const least = (lines: string[]): string => { const l = lines.map((t) => ({ t, k: heard.has(t) ? heard.get(t)! : -Math.random() })).sort((a, b) => a.k - b.k)[0].t; heard.set(l, ++hearing); return l; };
 export function tell(g: Game, who: SpeakerKind, say: string | string[], at?: { x: number; y: number; z: number } | null) { const line = typeof say === 'string' ? say : least(say); g.events.emit('say', { who, line, x: at?.x, y: at?.y, z: at?.z, from: who === 'boss' ? 'radio' : at ? 'world' : 'bus' }); }
+/** A remark on what is going on outside: from a passenger, or from somebody in the street when the bus is empty, or else from Auntie Mei. */
+export function aside(g: Game, who: SpeakerKind, say: string[], h?: PersonHandle | null) { if (g.pax.aboard > 0 && g.view !== 'walk') tell(g, who, say); else if (h) tell(g, voiceOf(h.kind), say, h); else tell(g, 'boss', say); }
 /** A recorded line from the passengers, or from somebody in the street when the bus is empty. */
 export function riders(g: Game, sit: Situation, p?: PersonHandle | null, who?: SpeakerKind) { if (p) g.say(sit, voiceOf(p.kind), p); else if (g.pax.aboard > 0 && g.view !== 'walk') g.say(sit, who); }
 
@@ -61,6 +65,8 @@ export class Road {
   to(x: number, z: number, h: number): number { const b = this.g.bus, dx = x - b.x, dz = z - b.z, k = Math.cos(h - b.heading); return k < 0.5 ? Math.hypot(dx, dz) : dx * Math.sin(h) + dz * Math.cos(h) - (b.spec.wheelbase / 2 + b.spec.frontOverhang) * k; }
   /** Metres between a point and the side of the bus, 0 = touching or inside. */
   gap(x: number, z: number): number { const b = this.g.bus, S = b.spec, l = b.toLocal(x, z, this.loc); return Math.hypot(Math.max(0, Math.abs(l.x) - S.width / 2), Math.max(0, l.z - S.wheelbase / 2 - S.frontOverhang, -S.wheelbase / 2 - S.rearOverhang - l.z)); }
+  /** Is the bus about to drive over something of radius r here? Passing beside it does not count, and neither does a bus that is braking and will stop in time. */
+  threat(x: number, z: number, r: number): boolean { const b = this.g.bus, S = b.spec, v = b.speed, l = b.toLocal(x, z, this.loc), a = v > 0 ? l.z - S.wheelbase / 2 - S.frontOverhang : -S.wheelbase / 2 - S.rearOverhang - l.z, w = Math.abs(v), dec = -b.acc * Math.sign(v); if (w < 1.2 || Math.abs(l.x) > S.width / 2 + r || a > r + 0.4 + w * 0.42 || a < -S.length) return false; return a < r + 0.15 + w * 0.16 || dec < 0.8 || (w * w) / (2 * dec) > a - r - 0.1; }
   /** Is a moving car about to drive over this point? */
   car(x: number, z: number, reach: number): boolean { for (const c of this.g.traffic.cars) { if (Math.abs(c.speed) < 0.8 || Math.abs(c.h.y - this.g.bus.y) > 3) continue; const dx = x - c.x, dz = z - c.z, s = Math.sin(c.heading), k = Math.cos(c.heading), a = dx * s + dz * k; if (Math.abs(dx * k - dz * s) < c.h.width / 2 + 0.35 && a > -c.h.length / 2 && a < c.h.length / 2 + reach) return true; } return false; }
   /** Which side of the bus a point is on, metres to the left. */
@@ -93,12 +99,14 @@ export class Road {
     return null;
   }
   /** Is there open water within r metres? Looks at the coarse city map, so it works before the chunk is loaded. */
-  water(x: number, z: number, r: number): boolean { const c = this.g.world.cover, n = Math.ceil(r / c.step), i0 = Math.floor((x - c.x0) / c.step), j0 = Math.floor((z - c.z0) / c.step); for (let j = Math.max(0, j0 - n); j <= Math.min(c.h - 1, j0 + n); j += 2) for (let i = Math.max(0, i0 - n); i <= Math.min(c.w - 1, i0 + n); i += 2) if (c.data[j * c.w + i] === 2) return true; return false; }
+  water(x: number, z: number, r: number, what = 2): boolean { const c = this.g.world.cover, n = Math.ceil(r / c.step), i0 = Math.floor((x - c.x0) / c.step), j0 = Math.floor((z - c.z0) / c.step); for (let j = Math.max(0, j0 - n); j <= Math.min(c.h - 1, j0 + n); j += 2) for (let i = Math.max(0, i0 - n); i <= Math.min(c.w - 1, i0 + n); i += 2) if (c.data[j * c.w + i] === what) return true; return false; }
+  /** The same for a park or other green. */
+  park(x: number, z: number, r: number): boolean { return this.water(x, z, r, 1); }
 }
 const OUT = { x: 0, z: 0, nx: 0, nz: 0, hit: null as never };
 
 /** Somebody in the street. goal = where they are walking to. */
-interface Soul { h: PersonHandle; gx: number; gz: number; v: number; rest: PedAnim; face: number; fled: number /* seconds since they had to jump, -1 = calm */; sx: number; down: boolean; /** False: stands beside the traffic, nobody needs to stop for them. */ solid: boolean }
+interface Soul { h: PersonHandle; gx: number; gz: number; v: number; rest: PedAnim; face: number; fled: number /* seconds since they had to jump, -1 = calm */; sx: number; down: boolean; /** False: stands beside the traffic, nobody needs to stop for them. */ solid: boolean; /** True: sits on something that moves, or carries it. The surprise puts them where they belong, nobody else does. */ rides?: boolean }
 
 let serial = 0; const NONE = new Float32Array(0);
 /** Everything one surprise put into the world. */
@@ -112,12 +120,12 @@ export class Cast {
   blocks(): boolean {
     if (this.free) return false; const b = this.g.bus, nose = b.spec.wheelbase / 2 + b.spec.frontOverhang, stands = Math.abs(b.speed) < 0.3;
     const hit = (x: number, z: number) => { const l = b.toLocal(x, z, this.loc), a = l.z - nose, w = Math.abs(l.x); if (a < -2 || a > 90) return false; if (stands && a < 60 && w < 2.4 + a * 0.12) return true; if (w > 4 + a * 0.3) return false; for (const c of this.g.traffic.cars) if (Math.abs(c.speed) < 0.4 && !this.cars.includes(c) && (c.x - x) ** 2 + (c.z - z) ** 2 < 196) return true; return false; };
-    for (const s of this.souls) if (s.solid && s.h.visible && s.h.y < 0.6 && hit(s.h.x, s.h.z)) return true; for (let i = 0; i < this.block.length; i += 2) if (hit(this.block[i], this.block[i + 1])) return true; for (const c of this.cars) if (Math.abs(c.speed) < 0.4 && hit(c.x, c.z)) return true; return false;
+    for (const s of this.souls) if (s.solid && !s.rides && s.h.visible && s.h.y < 0.6 && hit(s.h.x, s.h.z)) return true; for (let i = 0; i < this.block.length; i += 2) if (hit(this.block[i], this.block[i + 1])) return true; for (const c of this.cars) if (Math.abs(c.speed) < 0.4 && hit(c.x, c.z)) return true; return false;
   }
   /** Waited more than enough: cars drive on, whoever is still on the road runs to the kerb, and the traffic no longer stops for them. */
   yield() {
     if (this.free) return; this.free = true; for (const c of this.cars) this.drive(c); const h = this.g.bus.heading, sx = Math.cos(h), sz = -Math.sin(h), W = this.g.world;
-    for (const s of this.souls) { if (!s.h.visible || s.h.y > 0.6 || W.surface(s.h.x, s.h.z, s.h.y) !== 'road') continue; for (let k = 1; k < 12; k++) if (W.surface(s.h.x + sx * k, s.h.z + sz * k, s.h.y) !== 'road') { this.go(s, s.h.x + sx * (k + 0.9), s.h.z + sz * (k + 0.9), 3.2, s.rest); break; } }
+    for (const s of this.souls) { if (!s.h.visible || s.rides || s.h.y > 0.6 || W.surface(s.h.x, s.h.z, s.h.y) !== 'road') continue; for (let k = 1; k < 12; k++) if (W.surface(s.h.x + sx * k, s.h.z + sz * k, s.h.y) !== 'road') { this.go(s, s.h.x + sx * (k + 0.9), s.h.z + sz * (k + 0.9), 3.2, s.rest); break; } }
   }
   person(kind: PedKind, x: number, z: number, heading: number, anim: PedAnim = 'idle', seed = Math.floor(this.g.random() * 9999), y?: number): Soul | null {
     const h = this.g.crowd.spawn(kind, seed); if (!h) return null; h.x = x; h.z = z; h.heading = heading; h.anim = anim; h.y = y ?? this.g.world.groundY(x, z, 0.3); h.umbrella = this.g.env.rain > 0.15; const s: Soul = { h, gx: NaN, gz: NaN, v: 1.3, rest: anim, face: heading, fled: -1, sx: 1, down: false, solid: true }; this.souls.push(s); return s;
@@ -135,7 +143,7 @@ export class Cast {
   step(dt: number) {
     const g = this.g, b = g.bus, S = b.spec, v = b.speed, front = S.wheelbase / 2 + S.frontOverhang, rear = -S.wheelbase / 2 - S.rearOverhang, half = S.width / 2, sn = Math.sin(b.heading), cs = Math.cos(b.heading), W = g.world;
     for (const s of this.souls) {
-      const h = s.h; if (!h.visible || h.y > 0.6) continue; let moving = false; const l = b.toLocal(h.x, h.z, this.loc), way = Math.sign(v) || 1, reach = Math.abs(v) * 0.42 + 0.5;
+      const h = s.h; if (!h.visible || s.rides || h.y > 0.6) continue; let moving = false; const l = b.toLocal(h.x, h.z, this.loc), way = Math.sign(v) || 1, reach = Math.abs(v) * 0.42 + 0.5;
       if (Math.abs(l.x) < half + 0.5 && l.z > rear - (way < 0 ? reach : 0) && l.z < front + (way > 0 ? reach : 0) && (Math.abs(v) > 0.7 || (Math.abs(l.x) < half && l.z < front && l.z > rear))) { // the bus is coming: out of the way, now
         const inside = Math.abs(l.x) < half && l.z < front + 0.1 && l.z > rear; if (s.fled < 0) { s.sx = l.x === 0 ? 1 : Math.sign(l.x); s.down = Math.abs(v) > 4 || (inside && Math.abs(v) > 2); this.scares++; if (Math.abs(v) > 2.4) { g.say('crash_person_near', voiceOf(h.kind), h); if (inside) { g.events.emit('bus:bump', { speed: Math.min(4, Math.abs(v)), what: 'person', x: h.x, z: h.z }); g.law.fine('knockperson'); } else g.law.add(0.35, 'People jumped for their lives'); } }
         s.fled = 0; const step = inside ? half + 0.55 - Math.abs(l.x) : Math.min(half + 0.95 - Math.abs(l.x), 5.5 * dt); h.x += cs * s.sx * step; h.z -= sn * s.sx * step; h.heading = Math.atan2(cs * s.sx, -sn * s.sx); h.anim = 'run'; h.speed = 5; moving = true;
@@ -148,7 +156,7 @@ export class Cast {
     }
   }
   /** Who or what of this surprise is in the way inside this circle? */
-  near(x: number, z: number, r: number): PersonHandle | null { if (this.free) return null; for (const s of this.souls) if (s.solid && s.h.visible && s.h.y < 0.6 && (s.h.x - x) ** 2 + (s.h.z - z) ** 2 < r * r) return s.h; const B = this.block; for (let i = 0; i < B.length; i += 2) if ((B[i] - x) ** 2 + (B[i + 1] - z) ** 2 < r * r) { this.lump.x = B[i]; this.lump.z = B[i + 1]; return this.lump; } return null; }
+  near(x: number, z: number, r: number): PersonHandle | null { if (this.free) return null; for (const s of this.souls) if (s.solid && !s.rides && s.h.visible && s.h.y < 0.6 && (s.h.x - x) ** 2 + (s.h.z - z) ** 2 < r * r) return s.h; const B = this.block; for (let i = 0; i < B.length; i += 2) if ((B[i] - x) ** 2 + (B[i + 1] - z) ** 2 < r * r) { this.lump.x = B[i]; this.lump.z = B[i + 1]; return this.lump; } return null; }
   /** Something round and solid that nobody can walk or drive through. */
   posts(xzr: number[]) { const key = `happen:${this.id}:${serial++}`, a = new Float32Array((xzr.length / 3) * 4); for (let i = 0; i < xzr.length / 3; i++) a.set([xzr[i * 3], xzr[i * 3 + 1], xzr[i * 3 + 2], 1], i * 4); this.solids.push(key); this.g.world.addPosts(key, a); }
   /** A car that stays where it is with hazard lights; the others go round it. */

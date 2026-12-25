@@ -164,7 +164,8 @@ export type BusKind = 'single' | 'double' | 'retro';
 export type PedKind =
   | 'uncle' | 'auntie' | 'pakcik' | 'makcik' | 'anneh' | 'akka' | 'student_m' | 'student_f' | 'nsf' | 'office_m' | 'office_f'
   | 'tourist' | 'rider' | 'worker' | 'kid' | 'police' | 'captain'; // captain = the player's avatar, a bus captain
-export type PedAnim = 'idle' | 'walk' | 'run' | 'flag' | 'phone' | 'wave' | 'sit' | 'angry' | 'fall' | 'queue' | 'dance' | 'hold' | 'tap';
+export type PedAnim = 'idle' | 'walk' | 'run' | 'flag' | 'phone' | 'wave' | 'sit' | 'angry' | 'fall' | 'queue' | 'dance' | 'hold' | 'tap'
+  | 'pushup' | 'lace' /* down on one knee, tying a shoelace */ | 'lift' /* both hands under something heavy */ | 'peek' /* sitting, looks over the newspaper */ | 'ride' | 'thumb'; /* on a mobility scooter: waves like a king, thumb up */
 /** Handle for one instanced person. Set the fields, the crowd uploads them. */
 export interface PersonHandle {
   kind: PedKind; seed: number;

@@ -8,7 +8,7 @@ import { unflat } from '../world/flat';
 import { part } from '../world/parts';
 import { dress } from './crowd/dress';
 import { KINDS, type Variant } from './crowd/kinds';
-import { bones, newMind, think, type Mind } from './crowd/pose';
+import { bones, BUSY, newMind, think, type Mind } from './crowd/pose';
 import { propColours, type PropId } from './crowd/props';
 import { P } from './crowd/parts';
 import { BONES, type Skel } from './crowd/skel';
@@ -148,7 +148,7 @@ export function createCrowd(q: Quality): Crowd {
   }
   function free(p: PersonHandle) { const r = live.get(p); if (!r) return; hide(r.row); live.delete(p); freeRows.push(r.row); }
 
-  const mood = (r: Rec, a: PedAnim): number => (a === 'fall' ? EXPR.ouch : r.blink < 0.13 ? EXPR.blink : a === 'angry' ? EXPR.angry : a === 'wave' || a === 'dance' ? EXPR.happy : EXPR.calm);
+  const mood = (r: Rec, a: PedAnim): number => (a === 'fall' || a === 'pushup' ? EXPR.ouch : r.blink < 0.13 ? EXPR.blink : a === 'angry' ? EXPR.angry : a === 'wave' || a === 'dance' || a === 'ride' || a === 'thumb' ? EXPR.happy : EXPR.calm);
 
   let tick = 0;
   function update(dt: number, ctx: Ctx) {
@@ -167,9 +167,9 @@ export function createCrowd(q: Quality): Crowd {
       const hip = r.hip;
       const S = Math.sin(h.heading) * s, C = Math.cos(h.heading) * s; M.set(C, 0, S, h.x, 0, s, 0, h.y, -S, 0, C, h.z, 0, 0, 0, 1); batch.setMatrixAt(id, M);
       const L = r.lod = d > STEPS[1] + (r.lod < 2 ? 1.5 : 0) ? 2 : d > STEPS[0] + (r.lod < 1 ? 0.7 : 0) ? 1 : 0; show(id, r.model.geo[L], true);
-      const ph = h.anim === 'phone', card = h.anim === 'tap', cr = r.props !== null && h.anim !== 'fall' && h.anim !== 'dance' && !(ph && r.paper), um = r.m.brolly > 0.02 && h.anim !== 'fall';
+      const ph = h.anim === 'phone', card = h.anim === 'tap', cr = r.props !== null && h.anim !== 'fall' && h.anim !== 'dance' && !BUSY.has(h.anim) && !(ph && r.paper), um = r.m.brolly > 0.02 && h.anim !== 'fall';
       show(id + 1, props[card ? 'card' : 'phone'][L], ph || card); if (ph || card) batch.setMatrixAt(id + 1, M);
-      show(id + 2, r.paper && h.anim === 'sit' ? props.paper[L] : r.props ? r.props[L] : 0, cr); if (cr) batch.setMatrixAt(id + 2, M);
+      show(id + 2, r.paper && (h.anim === 'sit' || h.anim === 'peek') ? props.paper[L] : r.props ? r.props[L] : 0, cr); if (cr) batch.setMatrixAt(id + 2, M);
       show(id + 3, props.umbrella[L], um); if (um) batch.setMatrixAt(id + 3, M);
       if (d < 70) { // the patch follows the hips and spreads when somebody is low
         const w = (0.36 + 0.3 * Math.max(0, 1 - hip[1] / r.model.sk.hipY)) * s, t = n++ * 16, x = h.x + hip[0] * C + hip[2] * S, z = h.z - hip[0] * S + hip[2] * C; shade.fill(0, t, t + 16); shade[t] = shade[t + 10] = w; shade[t + 5] = shade[t + 15] = 1; shade[t + 12] = x; shade[t + 13] = h.y + 0.012; shade[t + 14] = z;

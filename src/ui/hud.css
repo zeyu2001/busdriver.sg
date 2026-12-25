@@ -130,7 +130,7 @@ html[data-tray] .ns-hud .kopi { visibility: hidden; }
 @keyframes ns-in { from { opacity: 0; translate: 0 -.5rem; } }
 @keyframes ns-stamp { 0% { opacity: 0; scale: 1.7; } 9% { opacity: 1; scale: .94; } 14% { scale: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes ns-rise { 0% { opacity: 0; translate: 0 .8rem; } 12%, 75% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -.5rem; } }
-@keyframes ns-pop { 0% { opacity: 0; transform: translateY(.8rem) scale(.8); } 14% { opacity: 1; transform: none; } 65% { opacity: 1; } 100% { opacity: 0; transform: translateY(-3.2rem); } }
+@keyframes ns-pop { 0% { opacity: 0; transform: translateY(.8rem) scale(.8); } 14% { opacity: 1; transform: none; } 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-.6rem); /* less than a row: they never cross */ } }
 @keyframes ns-place { 0% { opacity: 0; transform: scale(1.7); } 12%, 70% { opacity: 1; transform: scale(1.7); } 100% { transform: scale(1); } }
 @keyframes ns-shake { 20% { translate: -.3rem 0; } 40% { translate: .3rem 0; } 60% { translate: -.2rem 0; } 80% { translate: .2rem 0; } }
 @keyframes ns-blink { 50% { color: rgb(255 255 255 / .2); } } @keyframes ns-nag { 50% { scale: 1.16; } } @keyframes ns-fade { from { opacity: 1; } to { opacity: 0; } } @keyframes ns-thunder { 0% { opacity: .55; } 20% { opacity: .1; } 32% { opacity: .4; } 100% { opacity: 0; } }
