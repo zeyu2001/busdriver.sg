@@ -1,0 +1,9 @@
+# The clip for the second launch post, 20 seconds: what can happen on a shift, in the order of the text. Same rules as edit.txt.
+[
+  C('otters', 1.2, A * 2, V('otter_crossing.1@auntie', 0.3), S('brake_squeal', 0.1, 0.45), S('air_brake', 1.4, 0.5), tag='Otters, whole family', tagat=0.1, music=[dict(f='abang', src=A * 8, dur=A * 12, fin=0.05, fout=0.9)]),
+  C('wedding', 4.4, A * 2, V('honked_at.1@uncle', 0.6), S('horn_standard', 0.1, 0.5, dur=0.35), tag='Gatecrash push-ups', tagat=0.08),
+  C('lion', 1.6, A * 2, V('lion_head.1@auntie', 0.3), S('engine', 0, 0.5, src=10, dur=A * 2), tag='A lion on a lorry', tagat=0.08),
+  C('seng', 0.6, A * 2, V('taxi_uncle_rant.8@uncle', 0.15), S('car_horn', 0.0, 0.5), S('engine', 0, 0.7, src=4, dur=A * 2), tag='Uncle Seng wants to race', tagat=0.08),
+  C('race', 1.4, A * 2, V('hard_brake.4@anneh', 0.3), S('engine', 0, 0.8, src=8, dur=A * 2), tag='You vs a cement mixer', tagat=0.08),
+  C('fireworks', 5.0, A * 2, S('boom', 0.28, 0.7), S('boom', 0.57, 0.5), S('boom', 0.98, 0.6), S('boom', 1.48, 0.7), S('boom', 1.77, 0.5), S('boom', 2.35, 0.8), tag='Next Stop, Lah!', small='Play free in your browser', link='busdriver.sg', tagat=0.3, x=0.4),
+]

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Cuts the trailer: takes of rec.mjs, sounds of sound.mjs, voices of the game.   python tools/trailer/cut.py WORKDIR [--draft] [--sound]
-WORKDIR/full = takes, WORKDIR/snd = sounds. Result: WORKDIR/trailer.mp4. The cuts sit on the bars of the songs."""
+"""Cuts the trailer: takes of rec.mjs, sounds of sound.mjs, voices of the game.   python tools/trailer/cut.py WORKDIR [--draft] [--sound] [--edit=post2]
+WORKDIR/full = takes, WORKDIR/snd = sounds. Result: WORKDIR/trailer.mp4, or for --edit=post2 the cuts of edit-post2.txt as WORKDIR/post2.mp4. The cuts sit on the bars of the songs."""
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
-W = os.path.abspath(sys.argv[1]); HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '../..'); SR = 48000; DRAFT = '--draft' in sys.argv
+W = os.path.abspath(sys.argv[1]); HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '../..'); SR = 48000; DRAFT = '--draft' in sys.argv; EDIT = next((a[7:] for a in sys.argv if a.startswith('--edit=')), ''); NAME, TAIL = EDIT or 'trailer', f'-{EDIT}' if EDIT else ''
 K, A, T, G = 240 / 76, 240 / 136, 240 / 110, 240 / 126  # seconds in a bar: Kopi Siew Dai at 3am, Abang Bas Tunggu Dulu, Teh Tarik Drop, Goodie Bag Glory
 V = lambda key, at, **o: dict(key=key, at=at, **o)      # a recorded line, seconds after the cut
 S = lambda f, at, g=1.0, **o: dict(f=f, at=at, g=g, **o)  # a sound
 C = lambda take, src, dur, *a, tag=None, small=None, **o: dict(take=take, src=src, dur=dur, a=list(a), tag=tag, small=small, **o)
-CUTS = json.loads(json.dumps(eval(open(os.path.join(HERE, 'edit.txt')).read(), dict(K=K, A=A, T=T, G=G, V=V, S=S, C=C))))
+CUTS = json.loads(json.dumps(eval(open(os.path.join(HERE, f'edit{TAIL}.txt')).read(), dict(K=K, A=A, T=T, G=G, V=V, S=S, C=C))))
 WHO = dict(boss='Auntie Mei', police='Traffic police', dj='Kopi FM', uncle='Uncle', auntie='Auntie', nsf='NSF', ahboy='Ah Boy', anneh='Anneh', akka='Akka', makcik='Makcik', pakcik='Pakcik', student_m='Student', student_f='Student', office_m='Office guy', office_f='Office lady', tourist='Tourist', rider='Delivery rider')
 clips = json.load(open(f'{ROOT}/public/voice/index.json')); lines = json.loads(subprocess.run(['node', '-e', "import('%s/src/game/lines.ts').then(m=>console.log(JSON.stringify(m.LINES)))" % ROOT], capture_output=True, text=True).stdout or '{}')
 def decode(args, data=None):
@@ -26,7 +26,7 @@ for i, c in enumerate(CUTS):
     for x in c['a']:
         if 'key' in x:
             sit, rest = x['key'].split('.'); n, who = rest.split('@'); text = next(l['text'] for l in lines[sit] if l['id'] == f'{sit}.{n}'); s = voice(x['key'], 'highpass=f=320,lowpass=f=4200,acrusher=bits=12:mix=0.15' if who == 'dj' else None); a = t + x['at']; L = len(s) / SR
-            voices.append((a, s, x.get('g', 1.0))); cards.append(dict(id=f'sub{len(cards)}', kind='sub', who=WHO[who], text=text, up=bool(x.get('up')), a=a, b=a + L + 0.35))
+            voices.append((a, s, x.get('g', 1.0))); cards.append(dict(id=f'sub{len(cards)}', kind='sub', who=x.get('name') or WHO[who], text=text, up=bool(x.get('up')), a=a, b=a + L + 0.35))
         else: shots.append((t + x['at'], x))
     t += c['dur']
 END = t; print(f'{END:.1f} s, {len(CUTS)} cuts, {len(voices)} lines'); subs = sorted((c for c in cards if c['kind'] == 'sub'), key=lambda c: c['a'])
@@ -49,8 +49,8 @@ duck = np.zeros(N, 'f4')
 for a, s, g in voices:
     peak = np.sqrt((s ** 2).mean()) + 1e-6; put(solid, s, a, g * 0.16 / peak); duck[max(0, int((a - 0.12) * SR)):min(N, a and int(a * SR) + len(s) + int(0.12 * SR))] = 1
 k = int(0.14 * SR); duck = np.convolve(duck, np.ones(k, 'f4') / k, 'same') if N < 2e6 else np.interp(np.arange(N), np.arange(0, N, 480), np.convolve(duck[::480], np.ones(14) / 14, 'same')); mix = duckable * (1 - 0.56 * duck[:, None]) + solid
-raw = f'{W}/mix.f32'; mix.astype('<f4').tofile(raw)
-subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', raw, '-af', f'loudnorm=I=-14:TP=-1.2:LRA=9,afade=t=out:st={END - 0.25:.2f}:d=0.25', '-t', f'{END:.3f}', '-ar', str(SR), f'{W}/mix.wav'], check=True); os.remove(raw)
+raw = f'{W}/mix{TAIL}.f32'; mix.astype('<f4').tofile(raw)
+subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', raw, '-af', f'loudnorm=I=-14:TP=-1.2:LRA=9,afade=t=out:st={END - 0.25:.2f}:d=0.25', '-t', f'{END:.3f}', '-ar', str(SR), f'{W}/mix{TAIL}.wav'], check=True); os.remove(raw)
 
 # what a listener would notice: two people at once, a voice under the music, a clipped mix
 for (a, x, _), (b, y, _) in zip(sorted(voices, key=lambda v: v[0]), sorted(voices, key=lambda v: v[0])[1:]):
@@ -63,21 +63,21 @@ for c in CUTS: print(f"  {c['t']:5.1f} {c['take']:12s} {db(mix[int(c['t'] * SR):
 
 # ---- pictures
 if '--sound' in sys.argv: sys.exit()
-new = json.dumps(cards); same = os.path.exists(f'{W}/cards.json') and open(f'{W}/cards.json').read() == new and len(os.listdir(f'{W}/cards')) >= len(cards); open(f'{W}/cards.json', 'w').write(new)
-if not same: subprocess.run(['node', f'{HERE}/cards.mjs', f'{W}/cards.json', f'{W}/cards'], check=True)
+new = json.dumps(cards); same = os.path.exists(f'{W}/cards{TAIL}.json') and open(f'{W}/cards{TAIL}.json').read() == new and len(os.listdir(f'{W}/cards{TAIL}')) >= len(cards); open(f'{W}/cards{TAIL}.json', 'w').write(new)
+if not same: subprocess.run(['node', f'{HERE}/cards.mjs', f'{W}/cards{TAIL}.json', f'{W}/cards{TAIL}'], check=True)
 AT = dict(sub=(0, 910), up=(0, 740), tag=(0, 30), route=(0, 30))  # where the cut-out pictures of cards.mjs belong
-os.makedirs(f'{W}/parts', exist_ok=True); FPS = 30 if DRAFT else 60; frames = 0; names = []; jobs = []
+os.makedirs(f'{W}/parts{TAIL}', exist_ok=True); FPS = 30 if DRAFT else 60; frames = 0; names = []; jobs = []
 for i, c in enumerate(CUTS):
-    n = round((c['t'] + c['dur']) * FPS) - frames; a0 = frames / FPS; frames += n; on = [k for k in cards if k['a'] < a0 + n / FPS and k['b'] > a0 + 0.13 and k.get('cut', i) == i]; f = f'{W}/parts/{i:02d}.mp4'; names.append(f)
+    n = round((c['t'] + c['dur']) * FPS) - frames; a0 = frames / FPS; frames += n; on = [k for k in cards if k['a'] < a0 + n / FPS and k['b'] > a0 + 0.13 and k.get('cut', i) == i]; f = f'{W}/parts{TAIL}/{i:02d}.mp4'; names.append(f)
     ins = ['-ss', f"{c['src']:.3f}", '-i', f"{W}/full/{c['take']}.mp4"]; look = lambda c: f"setpts=(PTS-STARTPTS)/{c.get('speed', 1)},fps={FPS}{',' + c['vf'] if c.get('vf') else ''}"; g = [f'[0:v]{look(c)}[v0]']; first = 1
     if c.get('x'):  # the cut before runs on for a moment and fades away over this one
         p = CUTS[i - 1]; ins += ['-ss', f"{p['src'] + p['dur'] * p.get('speed', 1):.3f}", '-t', f"{c['x'] + 0.1:.3f}", '-i', f"{W}/full/{p['take']}.mp4"]; first = 2
         g[0] = f"[0:v]{look(c)}[n]"; g.append(f"[1:v]{look(p).replace('[p]', '[r]').replace('[q]', '[s]').replace('[bg]', '[bh]').replace('[fg]', '[fh]')},tpad=stop_mode=clone:stop_duration=1,format=yuva420p,fade=out:st=0:d={c['x']}:alpha=1[o0];[n][o0]overlay=0:0:enable='lt(t,{c['x']})':eof_action=pass[v0]")
     for j, k in enumerate(on):
-        ins += ['-loop', '1', '-framerate', str(FPS), '-t', f'{n / FPS + 0.1:.3f}', '-i', f"{W}/cards/{k['id']}.png"]; a, b, d = k['a'] - a0, k['b'] - a0, 0.5 if k['kind'] == 'end' else 0.25 if k['kind'] == 'phone' else 0.12; ox, oy = AT.get('up' if k.get('up') else k['kind'], (0, 0))
+        ins += ['-loop', '1', '-framerate', str(FPS), '-t', f'{n / FPS + 0.1:.3f}', '-i', f"{W}/cards{TAIL}/{k['id']}.png"]; a, b, d = k['a'] - a0, k['b'] - a0, 0.5 if k['kind'] == 'end' else 0.25 if k['kind'] == 'phone' else 0.12; ox, oy = AT.get('up' if k.get('up') else k['kind'], (0, 0))
         g.append(f"[{j + first}:v]format=rgba,{f'fade=in:st={a:.3f}:d={d}:alpha=1,' if a > 0 else ''}{f'fade=out:st={max(0, b - 0.12):.3f}:d=0.12:alpha=1,' if b < n / FPS else ''}setpts=PTS-STARTPTS[c{j}];[v{j}][c{j}]overlay={ox}:{oy}:enable='between(t,{max(0, a):.3f},{b:.3f})'[v{j + 1}]")
     jobs.append(['ffmpeg', '-y', '-loglevel', 'error', *ins, '-filter_complex', ';'.join(g) + (f";[v{len(on)}]scale=960:-2[o]" if DRAFT else f";[v{len(on)}]null[o]"), '-map', '[o]', '-frames:v', str(n), '-r', str(FPS), '-c:v', 'libx264', '-preset', 'veryfast', '-threads', '3', '-crf', '23' if DRAFT else '13', '-pix_fmt', 'yuv420p', f])
 with ThreadPoolExecutor(4) as ex: list(ex.map(lambda j: subprocess.run(j, check=True), jobs))
-open(f'{W}/parts/list.txt', 'w').write(''.join(f"file '{f}'\n" for f in names)); out = f"{W}/{'draft' if DRAFT else 'trailer'}.mp4"
+open(f'{W}/parts{TAIL}/list.txt', 'w').write(''.join(f"file '{f}'\n" for f in names)); out = f"{W}/{('draft' + TAIL) if DRAFT else NAME}.mp4"
 fade = f'fade=t=in:st=0:d=0.5,fade=t=out:st={END - 0.35:.3f}:d=0.35'
-subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', f'{W}/parts/list.txt', '-i', f'{W}/mix.wav', '-vf', fade, '-c:v', 'libx264', '-preset', 'veryfast' if DRAFT else 'medium', '-threads', '12', '-crf', '24' if DRAFT else '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-shortest', out], check=True); print(out, os.path.getsize(out) // 1000000, 'MB')
+subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', f'{W}/parts{TAIL}/list.txt', '-i', f'{W}/mix{TAIL}.wav', '-vf', fade, '-c:v', 'libx264', '-preset', 'veryfast' if DRAFT else 'medium', '-threads', '12', '-crf', '24' if DRAFT else '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-shortest', out], check=True); print(out, os.path.getsize(out) // 1000000, 'MB')

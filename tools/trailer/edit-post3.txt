@@ -1,0 +1,11 @@
+# The clip for the third launch post: six voices, six numbers, and people say which one is real. Same rules as edit.txt. No music under the voices but the kopi song, low.
+[
+  C('walk', 0.6, 2.2, tag='Which uncle sounds most real?', tagat=0.1, music=[dict(f='kopi', src=K * 4, dur=26, fin=0.4, fout=1.2, g=2.0)]),
+  C('uncle1', 0.2, 3.9, V('uncle_philosophy.1@uncle', 0.2), S('ui_tick', 0, 0.5), route='1', small='HDB uncle', x=0.2),
+  C('uncle2', 0.2, 3.7, V('hawker_uncle_replies.7@uncle', 0.2), S('ui_tick', 0, 0.5), S('place_hawker', 0, 0.8, dur=3.7, fin=0.2, fout=0.3), route='2', small='Kopi uncle'),
+  C('uncle3', 0.2, 4.2, V('taxi_uncle_rant.2@uncle', 0.2), S('ui_tick', 0, 0.5), route='3', small='Taxi uncle'),
+  C('uncle4', 0.2, 2.4, V('jaywalk_excuse.1@uncle', 0.3), S('ui_tick', 0, 0.5), route='4', small='Jaywalking uncle'),
+  C('uncle5', 0.2, 3.3, V('uncle_philosophy.2@pakcik', 0.2), S('ui_tick', 0, 0.5), route='5', small='Pakcik'),
+  C('uncle6', 0.2, 3.3, V('uncle_philosophy.7@anneh', 0.2), S('ui_tick', 0, 0.5), route='6', small='Anneh'),
+  C('bay', 1.0, 3.0, tag='Which one?', small='Meet them all, free in your browser', link='busdriver.sg', tagat=0.3, x=0.4),
+]
