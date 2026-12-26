@@ -20,6 +20,7 @@ def voice(key, fx=None):
 t = 0; cards, voices, shots = [], [], []
 for i, c in enumerate(CUTS):
     c['t'] = t
+    if c.get('route'): cards.append(dict(id=f'route{i}', kind='route', cut=i, text=c['route'], small=c['small'], a=t - 1, b=t + c['dur'] + 1))  # comes and goes with the cut
     if c.get('phone'): cards.append(dict(id=f'phone{i}', kind='phone', cut=i, a=t + 0.001, b=t + c['dur'])); c['vf'] = 'split[p][q];[q]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,boxblur=28:2,eq=brightness=-0.1[bg];[p]scale=1500:694:flags=lanczos[fg];[bg][fg]overlay=210:222'
     if c.get('tag'): cards.append(dict(id=f'tag{i}', kind='end' if c.get('link') else 'tag', text=c['tag'], small=c.get('small') or '', link=c.get('link'), a=t + c.get('tagat', 0.12), b=t + c.get('tagfor', c['dur']) - 0.12))
     for x in c['a']:
@@ -64,7 +65,7 @@ for c in CUTS: print(f"  {c['t']:5.1f} {c['take']:12s} {db(mix[int(c['t'] * SR):
 if '--sound' in sys.argv: sys.exit()
 new = json.dumps(cards); same = os.path.exists(f'{W}/cards.json') and open(f'{W}/cards.json').read() == new and len(os.listdir(f'{W}/cards')) >= len(cards); open(f'{W}/cards.json', 'w').write(new)
 if not same: subprocess.run(['node', f'{HERE}/cards.mjs', f'{W}/cards.json', f'{W}/cards'], check=True)
-AT = dict(sub=(0, 910), up=(0, 740), tag=(0, 30))  # where the cut-out pictures of cards.mjs belong
+AT = dict(sub=(0, 910), up=(0, 740), tag=(0, 30), route=(0, 30))  # where the cut-out pictures of cards.mjs belong
 os.makedirs(f'{W}/parts', exist_ok=True); FPS = 30 if DRAFT else 60; frames = 0; names = []; jobs = []
 for i, c in enumerate(CUTS):
     n = round((c['t'] + c['dur']) * FPS) - frames; a0 = frames / FPS; frames += n; on = [k for k in cards if k['a'] < a0 + n / FPS and k['b'] > a0 + 0.13 and k.get('cut', i) == i]; f = f'{W}/parts/{i:02d}.mp4'; names.append(f)

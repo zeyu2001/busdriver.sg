@@ -24,6 +24,7 @@ export const SHOTS = [
   { name: 'rain', ...film('170', 0, 5) },
   { name: 'tiongbahru', still: 3, ...film('16', 1, 5) },
   { name: 'kampongglam', still: 3, ...film('100', 0, 5) },
+  { name: 'esplanade', still: 2, ...film('36', 0, 5) },
   { name: 'bay', still: 4, ...film('100', 2, 6) },
   { name: 'bridge', still: 1.7, ...film('133', 2, 6) },
   // 2. the job: a stop, doors, people, the wheel
