@@ -79,12 +79,13 @@ totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.84,.62)*uNight*.2*exp(-max(vMis
 
 /** Cover of a leaf texel: `cov` 0..1. Used by the lit pass and by the depth pass before it. Close to the chase camera leaves go one by one, by their number. */
 const cover = (smooth: boolean) => /* glsl */`
-if(uSee.w>.5){ float sl=length(uSee.xyz), sp=dot(-vViewPosition,uSee.xyz)/sl; if(sp>0.&&sp<sl-2.){ float sr=length(vViewPosition+uSee.xyz*(sp/sl)), sR=mix(.9,3.3,sp/sl); if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<.86*(1.-smoothstep(sR*.65,sR,sr))*smoothstep(sl-2.,sl-5.,sp)) discard; } }
+bool gone=false; // decided first, thrown away last: after a discard the slopes of the neighbours are undefined on some phones
+if(uSee.w>.5){ float sl=length(uSee.xyz), sp=dot(-vViewPosition,uSee.xyz)/sl; if(sp>0.&&sp<sl-2.){ float sr=length(vViewPosition+uSee.xyz*(sp/sl)), sR=mix(.9,3.3,sp/sl); if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<.86*(1.-smoothstep(sR*.65,sR,sr))*smoothstep(sl-2.,sl-5.,sp)) gone=true; } }
 vec3 dpx=dFdx(vViewPosition), dpy=dFdy(vViewPosition); gFace=normalize(cross(dpx,dpy)); vec3 at=vec3(vUvL.xy,floor(vUvL.z+.5)); vec4 tx=vec4(1.); vec2 fw=fwidth(vUvL.xy)*uTexel;
 if(vTint.a>.5){ tx=texture(uTex,at${smooth ? ',-.8' : ''}); tx.a*=1.+.2*${smooth ? 'min(1.4,' : '('}log2(max(max(fw.x,fw.y)*.7,1.))); // small mips lose cover: give it back
   tx.a*=smoothstep(.02,.24,abs(dot(gFace,normalize(vViewPosition)))); // cards seen edge-on would be needles
-  float left=min(vUvL.w,vFade.x*vFade.y); if(left<.999) tx.a*=clamp((left*1.16-.1-texture(uField,at).a)*12.+.5,0.,1.); } else if(vFade.x*vFade.y<.5) discard;
-${smooth ? 'float lod=log2(max(max(fw.x,fw.y),1.)), cov=clamp((tx.a-.45)/max(fwidth(tx.a),1e-3)+.5,0.,1.); cov=mix(cov,clamp(tx.a*1.35-.2+(fract(vTint.g*41.)-.5)*.5*step(.2,tx.a),0.,1.),clamp(lod*.5-.6,0.,.85)); if(vTint.a<.5) cov=1.; if(cov<=(uAA<.5?.5:.02)) discard;' : 'if(tx.a<.45) discard;'}
+  float left=min(vUvL.w,vFade.x*vFade.y); if(left<.999) tx.a*=clamp((left*1.16-.1-texture(uField,at).a)*12.+.5,0.,1.); } else if(vFade.x*vFade.y<.5) gone=true;
+${smooth ? 'float lod=log2(max(max(fw.x,fw.y),1.)), cov=clamp((tx.a-.45)/max(fwidth(tx.a),1e-3)+.5,0.,1.); cov=mix(cov,clamp(tx.a*1.35-.2+(fract(vTint.g*41.)-.5)*.5*step(.2,tx.a),0.,1.),clamp(lod*.5-.6,0.,.85)); if(vTint.a<.5) cov=1.; if(gone||cov<=(uAA<.5?.5:.02)) discard;' : 'if(gone||tx.a<.45) discard;'}
 `;
 const f3 = (v: readonly number[]) => `vec3(${v.map((x) => x.toFixed(3)).join()})`, mean = (n: keyof typeof SCANS) => f3(SCANS[n].slice(1, 4));
 /** Wood out of the scans, in greys of our own: Singapore bark is dark and grey-brown, green where it stays damp, spotted with pale lichen on the side away from the sun. `tx.rgb` = colour, `lean` = slope. vMisc.z = how much this side is turned to the lichen. */

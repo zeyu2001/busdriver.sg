@@ -14,5 +14,6 @@ export const SHOP: ShopItem[] = [
   { kind: 'ornament', id: 'none', name: 'Nothing', text: 'A clean dashboard is a clear mind.', price: 0, icon: 'none' }, { kind: 'ornament', id: 'tissue', name: 'Tissue packet', text: 'Your dashboard is choped.', price: 4 },
   { kind: 'ornament', id: 'kopi', name: 'Kopi in a bag', text: 'Hangs, swings, never spills. Mostly.', price: 8 }, { kind: 'ornament', id: 'orchid', name: 'Orchid', text: 'National flower, plastic edition.', price: 10 },
   { kind: 'ornament', id: 'cat', name: 'Lucky cat', text: 'Waves at everyone you pass.', price: 20, icon: 'luckycat' }, { kind: 'ornament', id: 'merlion', name: 'Little Merlion', text: 'Spits only when you brake hard.', price: 24 },
-  { kind: 'ornament', id: 'durian', name: 'Durian', text: 'Not allowed on the train. This is not the train.', price: 32 }, { kind: 'ornament', id: 'otter', name: 'Otter', text: 'Holds a fish. Judges your corners.', price: 32 },
+  { kind: 'ornament', id: 'durian', name: 'Durian', text: 'Not allowed on the bus. This one is plastic.', price: 32 }, { kind: 'ornament', id: 'otter', name: 'Otter', text: 'Holds a fish. Judges your corners.', price: 32 },
+  { kind: 'ornament', id: 'cup', name: 'Winner\'s cup', text: 'Night race, first place. Do not drink from it.', price: 0, needs: 'Win the night race round Marina Bay.' },
 ];

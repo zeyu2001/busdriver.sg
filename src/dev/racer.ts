@@ -1,0 +1,25 @@
+// The race tester: a scripted captain drives the night race (dev only). Load with import('/src/dev/racer.ts') once the game is ready, then await racer.run({ skill: 0.95 }) and read the report: place, times, bumps, who said what, what the race costs. skill = share of the speed a corner allows; `until` stops early for a picture.
+import { clamp } from '../core/shared';
+import type { Game } from '../game/api';
+import type { JobsPlus } from '../game/jobs';
+import type { Robot } from './robot';
+
+const W = window as unknown as { game: Game; robot: Robot }, g = W.game, P = (g.jobs as JobsPlus).prix, q = { x: 0, z: 0, heading: 0 }, inp = g.input as unknown as { steer: number; throttle: number; brake: number; handbrake: boolean }, bumps: string[] = [], places: string[] = []; let side = 0, sideT = 0, still = 0; const stuck: string[] = [];
+g.events.on('bus:bump', (e) => { if (P.on && e.speed > 1) bumps.push(`${P.clock.toFixed(0)}s ${e.what} ${e.speed.toFixed(1)} at ${Math.round(e.x)},${Math.round(e.z)}`); });
+function drive(dt: number, skill: number, cups: boolean) {
+  const b = g.bus, C = P.course, m = P.me, L = b.spec.wheelbase, v = b.speed; inp.steer = inp.throttle = inp.brake = 0; inp.handbrake = false; if (P.stage !== 'run' && P.stage !== 'flag') return;
+  const look = 7 + Math.max(0, v) * 0.62; let lat = C.line(m.s + look), vt = Math.min(33, C.pace(m.s + 2 + v * 0.15) * skill); sideT -= dt;
+  let near: { d: number; lat: number; v: number; half: number; wide: number } | null = null; for (const r of P.racers) { let d = (r.s - m.s) % C.length; if (d < -C.length / 2) d += C.length; if (d > C.length / 2) d -= C.length; if (d > -9 && d < 16 + v * 1.2 && (!near || d < near.d) && Math.abs(r.lat - m.lat) < 4.2) near = { d, lat: r.lat, v: r.v, half: r.half, wide: r.wide }; }
+  if (near) { const need = near.wide + 1.25 + 0.7, l = near.lat + need, rr = near.lat - need, okL = l < C.left(m.s + near.d) - 0.1, okR = rr > -C.right(m.s + near.d) + 0.1; if (sideT <= 0 || (side > 0 ? !okL : !okR)) { side = okL && okR ? (Math.abs(l - m.lat) < Math.abs(rr - m.lat) ? 1 : -1) : okL ? 1 : okR ? -1 : 0; sideT = 2.5; } if (side) lat = side > 0 ? Math.max(lat, l) : Math.min(lat, rr); if (Math.abs(near.lat - m.lat) < near.wide + 1.3 && near.d > 0) vt = Math.min(vt, near.v + (near.d - near.half - 8) * 0.5); }
+  else if (cups && P.cups) { for (const c of P.cups.list) { let d = (c.s - m.s + C.length) % C.length; if (c.off <= 0 && d < 70 && d > 4) lat = c.lat; void (d = 0); } }
+  lat = clamp(lat, -C.right(m.s + look) + 0.15, C.left(m.s + look) - 0.15); C.at(m.s + look, lat, q); const rx = b.x - (Math.sin(b.heading) * L) / 2, rz = b.z - (Math.cos(b.heading) * L) / 2, dx = q.x - rx, dz = q.z - rz, s = Math.sin(b.heading), c = Math.cos(b.heading), lx = c * dx - s * dz, lz = s * dx + c * dz; inp.steer = clamp(-Math.atan2(2 * L * lx, lx * lx + lz * lz) / Math.min(0.74, Math.atan((L * 3.4) / Math.max(1, v * v))), -1, 1);
+  if (v < vt - 0.3) inp.throttle = 1; else if (v > vt + 0.4) inp.brake = clamp((v - vt) * 0.4, 0.1, 1); still = Math.abs(v) < 0.4 ? still + dt : 0; if (still > 4) { stuck.push(`${P.clock.toFixed(0)}s at ${Math.round(b.x)},${Math.round(b.z)}`); P.prompt?.act(); still = 0; }
+}
+export interface Report { place: number; time: number; stage: string; order: string[]; bumps: string[]; stuck: string[]; log: string[]; places: string; ms: number; worst: number; cars: number; people: number }
+async function run(o: { skill?: number; cups?: boolean; until?: () => boolean; fresh?: boolean } = {}): Promise<Report> {
+  W.robot.stop(); bumps.length = places.length = stuck.length = P.log.length = 0; if (o.fresh !== false) { P.stop(); (g.jobs as JobsPlus).stop(); P.start(); } const T0 = performance.now(); while (P.stage !== 'grid' && P.stage !== 'run' && performance.now() - T0 < 25000) await new Promise((r) => setTimeout(r, 50));
+  let sum = 0, n = 0, worst = 0, end = false; const J = g.jobs as JobsPlus, real = J.update.bind(J); J.update = (dt, c) => { const t = performance.now(); real(dt, c); const m = performance.now() - t; sum += m; n++; if (m > worst) worst = m; };
+  for (let k = 0; k < 400 && !end; k++) { W.robot.sim(2, () => { drive(1 / 30, o.skill ?? 0.95, o.cups ?? true); return (end = !!o.until?.() || P.stage === 'card' || !P.on); }); if (P.stage === 'run') places.push(String(P.place)); await new Promise((r) => setTimeout(r, 16)); const t = performance.now(); while (!g.stream.ready(g.bus.x, g.bus.z, 160) && performance.now() - t < 8000) await new Promise((r) => setTimeout(r, 40)); }
+  J.update = real; return { place: P.place, time: +P.clock.toFixed(1), stage: P.stage, order: [...P.racers].sort((a, b) => (a.time || 1e9) - (b.time || 1e9) || b.dist - a.dist).map((r) => `${r.who.name} ${r.time ? r.time.toFixed(1) : Math.round(r.dist) + ' m'}`), bumps: [...bumps], stuck: [...stuck], log: [...P.log], places: places.join(''), ms: +(sum / Math.max(1, n)).toFixed(4), worst: +worst.toFixed(2), cars: g.traffic.cars.length, people: g.crowd.count };
+}
+Object.assign(window, { racer: { run, drive, prix: P } });

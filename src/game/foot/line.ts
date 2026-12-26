@@ -11,7 +11,7 @@ export function createLine(g: Game): Line {
     get shown() { return shown; }, set(who, o) { want[who] = o; },
     update(on) {
       const o = on ? want.counter ?? want.errand ?? want.bus : null, soft = fights > 1;
-      if (!o) { if (shown) { if (g.objective === shown) g.objective = theirs; shown = null; fights = 0; tell(g.objective); } return; }
+      if (!o) { if (shown) { if (g.objective === shown) g.objective = theirs?.text ? theirs : null; shown = null; fights = 0; tell(g.objective); } return; }
       if (!shown) theirs = g.objective;
       // at a stop with the doors open the shift sets its line again every step: then only the words are ours, or the two would flicker
       else if (g.objective !== (soft ? theirs : shown)) { theirs = g.objective; fights++; shown = null; }

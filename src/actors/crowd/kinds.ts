@@ -201,7 +201,7 @@ const captain: Variant[] = [false, true].map((vest): Variant => ({
     Q.head(d, { cheek: 0.003, jaw: 1.03 }); Q.hair(d, 'part'); Q.top(d, { look: { s: P.top, l: L.uniform }, hem: 0.2, sleeve: 0.45, loose: 0.012, off: 0.01 }); Q.collar(d, { s: P.top }, { h: 0.04, wide: 0.024, open: 0.2 }); epaulettes(d, { s: P.top + 2 }); Q.arms(d, 0.45, { fine: true }); Q.watch(d, 0);
     Q.trousers(d, { look: { s: P.bot, l: L.trousers }, wide: 0.013 }); Q.belt(d); Q.feet(d, 'shoe'); if (vest) Q.top(d, { look: { s: P.bag, l: L.vest, k: 2 }, hem: -0.08, top: 1.09, off: 0.024, neck: 0.012 }); else Q.lanyard(d, { s: P.hat }, 0.52); seatPockets(d);
   },
-  pal(p) { base(p, 0xc98e62, 0x1a1512); four(p, P.top, [0xa9cfa0, 0x23402f, 0x1f5a45, 0xf4f4ea], 0.82); p(P.bot, 0x272b33, 0.85); p(P.shoe, 0x191718, 0.3); p(P.hat, 0x1f6a4c); four(p, P.bag, [0xf0641e, 0xe8e23a, 0xe4e6e2, 0xffffff], 0.7); four(p, P.x1, [0xf4f2ea, 0x1f6a4c, 0x5a6068, 0xffffff], 0.4); p(P.metal, 0xc9c4b4, 0.25); },
+  pal(p) { base(p, 0xc98e62, 0x1a1512); four(p, P.top, [0xa9cfa0, 0x23402f, 0x1f5a45, 0xf4f4ea], 0.82); p(P.bot, 0x272b33, 0.85); p(P.shoe, 0x191718, 0.3); p(P.hat, 0x1f6a4c); four(p, P.bag, [0xe0357f, 0xe8e23a, 0xe4e6e2, 0xffffff], 0.7); four(p, P.x1, [0xf4f2ea, 0x1f6a4c, 0x5a6068, 0xffffff], 0.4); p(P.metal, 0xc9c4b4, 0.25); },
 }));
 function seatPockets(d: Doll) { if (!d.hi) return; for (const g of [1, -1]) { const x = g * 0.075, y = d.to.y(0.06), z = d.to.z(x, y, false, 0.0035); d.m.at([x, y, z], [0.04, Math.PI + g * -0.36, 0], () => d.m.box([0, 0, 0], [0.043, 0.044, 0.0035], 0.003, Q.wTorso(d), { s: P.bot, sh: 0.86 })); if (g < 0) d.m.at([x, y + 0.03, z - 0.002], [0.04, Math.PI + 0.36, 0], () => d.m.box([0, 0, 0], [0.034, 0.018, 0.009], 0.004, Q.wTorso(d), { s: P.shoe })); } }
 

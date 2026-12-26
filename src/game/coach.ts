@@ -76,9 +76,9 @@ export function createCoach(g: Game): CoachPlus {
   }
 
   /** The bus cannot get out by itself: pushing for long without moving, or standing far from any road. */
-  let gate = -99;
+  let gate = false;
   function tow(dt: number) {
-    const b = g.bus, end = b.rim < 9 && f.v < 1.5; if (f.drive && b.rim < 24 && f.T - gate > 40) { gate = f.T; E.emit('say', { who: 'boss', line: 'Stop there, captain! Outside they are still building. Turn round.', from: 'radio' }); } prompt.text = end ? 'Turn the bus round' : 'Back to the road';
+    const b = g.bus, end = b.rim < 9 && f.v < 1.5; if (b.rim > 90) gate = false; if (f.drive && b.rim < 24 && !gate) { gate = true; E.emit('say', { who: 'boss', line: 'Stop there, captain! Outside they are still building. Turn round.', from: 'radio' }); } prompt.text = end ? 'Turn the bus round' : 'Back to the road';
     if (!towing) { if (f.drive && (end || b.stuck > 12 || f.jam > 20 || (f.wild > 25 && f.v < 1.5))) { towing = true; towS = 0; towX = b.x; towZ = b.z; towT = 25; } }
     else { towT = end || f.jam > 0 || b.stuck > 1 || f.wild > 0 && f.v < 1.5 ? 25 : towT - dt; if (towT < 0 || !f.drive || Math.hypot(b.x - towX, b.z - towZ) > (f.wild ? 20 : 7)) { towing = false; f.jam = 0; } /* she drives again, also on grass */
       else if ((towS += dt) > 12 && g.input.device === 'touch') self.rescue(); } // no key to press there: she says it, then does it
@@ -132,6 +132,7 @@ export function createCoach(g: Game): CoachPlus {
     hint(id, text, keys, touch, again) { if (H[id] && !again) return; if (asked.some((a) => a.L.id === id)) return; asked.push({ L: { id, when: () => true, card: () => ({ text, keys, touch }) }, until: f.T + 12 }); if (again) { delete H[id]; delete H[id + ':2']; } },
     update(dt) {
       if (first && !g.bus.hold) welcome();
+      if (g.jobs?.closed) { if (cur) end(); self.prompt = null; towing = false; mei.update(dt); return; } // race night: she only talks
       if (g.input.pressed('photo')) did.add('photo');
       if (self.prompt && !g.foot.near && g.input.pressed('use')) prompt.act(); // main.ts asks prompt first once it knows about it; then this finds nothing
       mei.update(dt); if ((acc += dt) >= STEP) { tick(acc); acc = 0; }

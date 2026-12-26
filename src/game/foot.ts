@@ -75,10 +75,10 @@ export function createFoot(g: Game): FootMore {
 
   // ---------------------------------------------------------------- what is near
   function choose() {
-    uses.length = 0; bus.toWorld(bus.spec.width / 2 + 0.7, 0, bus.model.doorOut.front.z, v); DOOR.x = v.x; DOOR.z = v.z; DOOR.y = bus.y; DOOR.act = enter; DOOR.text = errands.active === 'order' ? 'Run away in the bus' : 'Drive the bus'; if (Math.abs(bus.y - me.y) < 2) uses.push(DOOR); town.uses(uses); errands.uses(uses);
+    uses.length = 0; bus.toWorld(bus.spec.width / 2 + 0.7, 0, bus.model.doorOut.front.z, v); DOOR.x = v.x; DOOR.z = v.z; DOOR.y = bus.y; DOOR.act = enter; DOOR.text = errands.active === 'order' ? 'Run away in the bus' : 'Drive the bus'; DOOR.r = errands.active === 'order' ? 1.1 : 2.6; if (Math.abs(bus.y - me.y) < 2 && !(errands.active === 'order' && g.time - usedAt < 1.6 /* two quick presses are for the sponge */)) uses.push(DOOR); town.uses(uses); errands.uses(uses);
     let b: Use | null = null, bd = 1e9; for (const u of uses) { const d = Math.hypot(u.x - me.x, u.z - me.z), keep = u === best ? 0.4 : 0; if (d > u.r + keep || Math.abs(u.y - me.y) > 2.2) continue; const w = d - Math.min(keep, 0.12) - (u.first ?? 0); if (w < bd) { bd = w; b = u; } }
     // round the back of a parked bus the door is far: any side of the bus will do
-    if (!b) { bus.toLocal(me.x, me.z, loc); const S = bus.spec, hw = S.width / 2, zf = S.wheelbase / 2 + S.frontOverhang; if (Math.abs(bus.y - me.y) < 2 && loc.x > 0 && loc.x < hw + 1.2 && loc.z < zf && loc.z > 0) b = DOOR; }
+    if (!b && errands.active !== 'order') { bus.toLocal(me.x, me.z, loc); const S = bus.spec, hw = S.width / 2, zf = S.wheelbase / 2 + S.frontOverhang; if (Math.abs(bus.y - me.y) < 2 && loc.x > 0 && loc.x < hw + 1.2 && loc.z < zf && loc.z > 0) b = DOOR; }
     best = b;
   }
   /** One press does one thing: on a slow phone the game takes several steps while the key counts as pressed, and the next thing may be on offer already. */

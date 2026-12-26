@@ -15,7 +15,7 @@ type Model = (g: Geo) => void;
 /** Pool -> models. All models of a pool sit in one geometry; the shader folds away the ones an item is not. Pool only small or rare things together. */
 export const POOLS: Record<string, { shadow?: boolean; over?: boolean /* hangs over the road */; models: Record<string, Model> }> = {
   lamps: { models: { lamp: (g) => S.lamp(g), lamp2: (g) => S.lamp(g, true) } }, lampsFar: { models: { lampF: (g) => S.lampFar(g), lamp2F: (g) => S.lampFar(g, true) } },
-  signals: { models: { signal: S.signal, signalArm: S.signalArm, signalPed: S.signalPed } }, signalsFar: { models: { signalF: (g) => S.signalFar(g, 0), signalArmF: (g) => S.signalFar(g, 1), signalPedF: (g) => S.signalFar(g, 2) } },
+  signals: { over: true, models: { signal: S.signal, signalArm: S.signalArm, signalPed: S.signalPed } }, signalsFar: { models: { signalF: (g) => S.signalFar(g, 0), signalArmF: (g) => S.signalFar(g, 1), signalPedF: (g) => S.signalFar(g, 2) } },
   shelter: { shadow: true, models: { shelter: B.shelter } }, pole: { models: { stopPole: S.stopPole, streetSign: S.streetSign } }, bin: { models: { bin: S.bin, cone: S.cone } }, bollard: { models: { bollard: (g) => S.bollard(g) } },
   railing: { models: { railing: S.railing } }, barrier: { models: { barrier: S.barrier } }, railsFar: { models: { railingF: (g) => S.railFar(g, false), barrierF: (g) => S.railFar(g, true) } },
   erp: { shadow: true, over: true, models: { erp: B.erp, dirSign: S.dirSign } }, bench: { models: { bench: S.bench, worksBarrier: S.worksBarrier } },

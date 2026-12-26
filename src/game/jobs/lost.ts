@@ -14,8 +14,8 @@ const CLUES: Record<Clue, [says: string, short: string]> = {
 function clueOf(s: Stand): Clue | null {
   const n = s.stop.name; return s.view?.kind === 'hawker' || /Food Cent|Market/.test(n) ? 'food' : s.view ? 'view' : /Station/.test(n) ? 'mrt' : /School|College/.test(n) ? 'school' : /Hospital|KKH|Eye Centre|Heart Centre/.test(n) ? 'nurse' : /Hotel|Regent/.test(n) ? 'hotel' : /^((Opp|Aft|Bef) )?Blk /.test(n) ? 'flats' : null;
 }
-const OTHERS: [PedKind, SpeakerKind, string][] = [['office_f', 'office_f', 'Lost? Me? Only my lunch is lost.'], ['auntie', 'auntie', 'Ah ma? Who is ah ma? I am forty-nine!'], ['uncle', 'uncle', 'I am not lost. My wife knows exactly where I am.'], ['student_f', 'student_f', 'Wrong ah ma, captain. But thank you.'], ['tourist', 'tourist', 'I am lost too! But I like it here.']];
-const RIDE = ['You drive like my grandson. He is still taking lessons.', 'Last time this road had only one shop. I still owe him two dollars.', 'Eat already or not? So thin. Bus captain must eat.'];
+const OTHERS: [PedKind, SpeakerKind, string][] = [['office_f', 'office_f', 'Lost? Me? Only my lunch is lost.'], ['auntie', 'auntie', 'Ah ma? Who ah ma? I forty-nine only!'], ['uncle', 'uncle', 'I am not lost. My wife knows exactly where I am.'], ['student_f', 'student_f', 'Wrong ah ma, captain. But thank you.'], ['tourist', 'tourist', 'I am lost too! But I like it here.']];
+const RIDE = ['You drive like my grandson. He still learning.', 'Last time this road only got one shop. I still owe him two dollars.', 'Eat already or not? So thin. Bus captain must eat.'];
 
 export const lost: Draw = (d: Desk) => {
   const g = d.g, R = d.roads, h = R.here(); if (!h) return null;
@@ -26,17 +26,17 @@ export const lost: Draw = (d: Desk) => {
   const crew = new Riders(g, d.cast, ['auntie']), first = pick(g, OTHERS), people = [first, pick(g, OTHERS.filter((o) => o !== first))]; d.crews.push(crew);
   let stage: 'search' | 'fetch' | 'home' = 'search', wrong = 0, next = spots[0], lookT = 0, turnT = 0, tired = Math.max(230, 60 + Math.max(...spots.map((q) => q.s.d)) * 0.22) /* seconds: enough to reach the farthest one by road */, call = 0, half = 0, ride = 0;
   /** The arrow goes to the nearest place that is left. Which one is right the player has to say. */
-  const aim = (always: boolean) => { const was = next; if (!always && g.time < turnT) return; for (const q of spots) if (!q.done && (next.done || d.far(q.s.stop) < d.far(next.s.stop) * 0.75)) next = q; if (next !== was) turnT = g.time + 5; if (always || next !== was) d.goal(`Find the ah ma: ${CLUES[her.c][1]}`, { x: next.s.stop.bx, z: next.s.stop.bz }, wrong > 1 ? `It must be ${nameOf(next.s)}` : `Is it ${nameOf(next.s)}?`, !always); };
+  const aim = (always: boolean) => { const was = next; if (!always && g.time < turnT) return; for (const q of spots) if (!q.done && (next.done || d.far(q.s.stop) < d.far(next.s.stop) * 0.75)) next = q; if (next !== was) turnT = g.time + 5; if (always || next !== was) d.goal(`Find the ah ma. Clue: ${CLUES[her.c][1]}`, { x: next.s.stop.bx, z: next.s.stop.bz }, wrong > 1 ? `It must be ${nameOf(next.s)}` : `Is it ${nameOf(next.s)}?`, !always); };
   const blips = () => { d.blips.length = 0; for (const q of spots) if (!q.done) d.blips.push({ x: q.s.stop.bx, z: q.s.stop.bz, kind: 'mission', label: `Ah ma? ${nameOf(q.s)}` }); };
   /** Somebody else stands at a wrong place, and has an answer. */
   const other = (q: (typeof spots)[number]) => { const s = q.s.stop, a = Math.sin(s.heading), b = Math.cos(s.heading), o = people[wrong % 2]; if (!q.who && (q.who = d.cast.person(o[0], s.bx + b * 3.3 + a * 5, s.bz - a * 3.3 + b * 5, s.heading - 1.57, 'wave'))) q.who.solid = false; };
   const no = (q: (typeof spots)[number]) => { const o = people[wrong % 2]; q.done = true; wrong++; tired = Math.max(tired, d.t + 50 + Math.max(0, ...spots.filter((o) => !o.done).map((o) => d.far(o.s.stop))) * 0.28); d.left = Infinity; /* every guess buys time for the next */ blips(); d.tell(o[1], o[2], q.who?.h); if (wrong === 1) call = 4.5; aim(true); };
-  d.mei(`One ah ma took the wrong bus. She does not know where she is, but she says: ${CLUES[her.c][0]}`); blips(); aim(true);
+  d.mei(`One ah ma take the wrong bus. She also don\'t know where she is, but she say: ${CLUES[her.c][0]}`); blips(); aim(true);
   return {
-    no: 'The ah ma found her own way. She says you must be very busy.',
+    no: 'The ah ma go home herself already. She say you must be very busy.',
     step(dt) {
       if (stage === 'home') {
-        if ((ride += dt) > 200) { d.lose(0, 'The ah ma is home', 'She walked the rest', 'She got down at the red light and walked. Faster, she says.'); return; }
+        if ((ride += dt) > 200) { d.lose(0, 'The ah ma is home', 'She walked the rest', 'She alight at the red light and walk home. Faster, she say.'); return; }
         if (Math.abs(g.bus.speed) > 2) d.hint(''); if (half && d.far(there) < half) { half = 0; d.tell('auntie', pick(g, RIDE)); } if (d.far(there) < 70) d.dock(there, 'Slowly, slowly');
         if (crew.leave(d.open && d.here(there), there, 'wave')) d.win(16 - wrong * 3, 'Lost and found', wrong ? 'And two oranges' : 'First try! And a bag of oranges', 'Very good driver. Take the oranges. Take! Don\'t shy.', 'auntie', crew.one('auntie')); return;
       }
@@ -46,8 +46,8 @@ export const lost: Draw = (d: Desk) => {
         const near = d.here(hers) && crew.close(); d.dock(hers, near ? 'She is getting in' : 'A bit closer to her'); const all = crew.board(d.open && near); if (crew.aboard) d.early = false; if (d.far(hers) > 260 && d.early) { stage = 'search'; d.mark(null); blips(); aim(true); }
         if (all && (crew.aboard || (d.open && near))) { d.early = false; stage = 'home'; d.left = Infinity; d.mark(there); d.goal(`Bring her home: ${nameOf(home)}`, { x: there.bx, z: there.bz }, 'Shut the doors'); half = d.far(there) * 0.6; d.tell('auntie', 'Wah, my own bus! Very good. I sit in front.'); return; }
       }
-      if (call > 0 && (call -= dt) <= 0) d.mei(`Not there. She calls again. The sign at her stop starts with “${/^(Opp|Aft|Bef|Blk) ./.exec(nameOf(her.s))?.[0] ?? nameOf(her.s)[0]}”, she says.`);
-      if (d.t > tired && d.left > 1e6) { d.left = 45; d.mei('She says her feet are tired. Faster a bit.'); } if (d.left <= 0) d.lose(0, 'The ah ma is home', 'She took a taxi', 'Never mind. She is home already, watching TV. She asks who you are.');
+      if (call > 0 && (call -= dt) <= 0) d.mei(`Not there. She call me again. The sign at her stop start with “${/^(Opp|Aft|Bef|Blk) ./.exec(nameOf(her.s))?.[0] ?? nameOf(her.s)[0]}”, she say.`);
+      if (d.t > tired && d.left > 1e6) { d.left = 45; d.mei('Her leg pain already, she say. Faster a bit.'); } if (d.left <= 0) d.lose(0, 'The ah ma is home', 'She took a taxi', 'She reach home already, watching TV. She ask me who you are.');
     },
   };
 };

@@ -6,7 +6,7 @@ import type { Cab } from './cab';
 import { Kit, type Style, type V3 } from './kit';
 import { blob, type Solid } from './sdf';
 
-export type OrnamentId = 'none' | 'cat' | 'merlion' | 'durian' | 'orchid' | 'kopi' | 'tissue' | 'otter';
+export type OrnamentId = 'none' | 'cat' | 'merlion' | 'durian' | 'orchid' | 'kopi' | 'tissue' | 'otter' | 'cup';
 interface Spec { build(k: Kit, hi: boolean): void; pivot: V3; hz: number; damp: number; gain: number; max: number; hang?: boolean; arm?: V3 }
 
 const st = (c: number, r = 0.7, o: Partial<Style> = {}): Style => ({ c, r, grain: 0.15, wear: 0.2, ...o });
@@ -69,6 +69,14 @@ const SPECS: Record<Exclude<OrnamentId, 'none'>, Spec> = {
     shape(-0.206, y1, 0, st(0x56290f, 0.24, { grain: 0 }), 10); shape(y1, -0.1, 0.0004, clear, 6); k.at([0, y1 - 0.0008, Z], null, () => k.ball(bag(y1)[0] * 0.99, 0.0022, bag(y1)[1] * 0.99, seg, st(0xb98a5c, 0.5)));
     k.at([0, -0.1, Z], null, () => { k.ball(0.0085, 0.004, 0.0065, 8, raffia); both(k, 8, 3, (u, v) => { const a = u * Math.PI * 1.9, r = 0.0045 + v * 0.0125; return [Math.cos(a) * r, v * 0.02 + Math.sin(u * 30) * 0.002, Math.sin(a) * r * 0.6]; }, clear); });
     line(k, [[0.008, -0.17, Z], [0.004, -0.1, Z], [-0.012, -0.045, Z + 0.004]], 0.0027, st(0xf2c230, 0.45), 8, 8); } },
+
+  // The night race: gold, two handles, a checked ribbon. It rattles.
+  cup: { pivot: [0, 0.004, 0], hz: 6.5, damp: 0.12, gain: 0.012, max: 0.09, build(k, hi) {
+    const seg = hi ? 28 : 16, gold = st(0xe6ae2e, 0.24, { m: 0.75, wear: 0.05, grain: 0.05 }), wood = st(0x3a1d10, 0.45); k.bone = 1;
+    k.lathe([[0, 0], [0.026, 0], [0.026, 0.012], [0.0235, 0.015], [0, 0.015]], seg, wood); k.at([0, 0.0075, 0.0255], null, () => k.plate(0.024, 0.008, 0.001, 0.001, gold));
+    k.lathe([[0, 0.015], [0.018, 0.015], [0.016, 0.019], [0.006, 0.024], [0.0045, 0.034], [0.0065, 0.039], [0.017, 0.047], [0.0255, 0.062], [0.0285, 0.083], [0.0305, 0.0855], [0.0285, 0.0865], [0.0255, 0.083], [0.0225, 0.064], [0, 0.051]], seg, gold);
+    for (const s of [1, -1]) line(k, [[s * 0.0275, 0.079, 0], [s * 0.039, 0.081, 0], [s * 0.0445, 0.07, 0], [s * 0.038, 0.057, 0], [s * 0.022, 0.0525, 0]], 0.0023, gold, hi ? 14 : 8, 7);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) k.at([(i - 1.5) * 0.0055, 0.064 + (j - 0.5) * 0.0055, 0.0262 + j * 0.0012], [-0.2, 0, 0], () => k.plate(0.0055, 0.0055, 0.0008, 0.0002, st((i + j) % 2 ? 0x151515 : 0xf5f3ec, 0.6))); } },
 
   tissue: { pivot: [0, 0.002, 0], hz: 5, damp: 0.14, gain: 0.012, max: 0.1, build(k, hi) {
     k.bone = 1; k.at([0, 0.034, 0], [-0.32, 0.1, 0.02], () => { k.at([0, 0, -0.011], null, () => k.plate(0.098, 0.066, 0.022, 0.009, st(0xdbe9f0, 0.3), { bevel: 0.006, back: true, uv: pic('tissue'), face: st(0xffffff, 0.3, { grain: 0.05 }), seg: hi ? 5 : 3 })); k.at([0, 0.026, 0.0112], null, () => k.plate(0.06, 0.004, 0.0006, 0.0015, st(0xf7f7f4, 0.8))); });

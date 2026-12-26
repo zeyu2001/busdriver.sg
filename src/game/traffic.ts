@@ -13,6 +13,7 @@ import { createPolice } from './traffic/police';
 import type { Sim } from './traffic/sim';
 import { AHEAD_DT } from './traffic/sim';
 
+const SHOO = ['Okay, okay! Bus is boss!', 'Horn for what? I see you already!', 'Ya lah, ya lah, you go first.', 'Wah, whole road also hear you.'];
 export function createTraffic(g: Game): Traffic {
   const cars: Auto[] = [], thing = (who: Thing['who'], hl: number, hw: number): Thing => ({ x: 0, y: 0, z: 0, sn: 0, cs: 1, hl, hw, hr: Math.hypot(hl, hw), speed: 0, who }); let honkAll = 0, first = true;
   const S: Sim = {
@@ -37,6 +38,13 @@ export function createTraffic(g: Game): Traffic {
     const now = g.happen.current; if (!heldBy.has(c)) heldBy.set(c, now); if (now !== null && heldBy.get(c) === now) return; const b = S.bus, dx = c.x - b.x, dz = c.z - b.z, f = dx * b.sn + dz * b.cs;
     if ((S.busStill > 6 && !S.busServing && f > 0 && f < 32 && Math.abs(dx * b.cs - dz * b.sn) < 3) || cars.some((o) => o.blk === c && o.still > 15)) { c.waitT = 0; c.parked = false; heldBy.delete(c); }
   }
+  const asked = new WeakMap<Auto, number>(); let spoke = -99;
+  /** The horn behind somebody slow on the move. */
+  function shoo() {
+    const B = S.bus; for (const c of cars) { if (c.doing !== 'drive' || c.police || c.speed < 0.5 || c.speed > 14 || S.time - (asked.get(c) ?? -99) < 14) continue; const dx = c.x - B.x, dz = c.z - B.z, f = dx * B.sn + dz * B.cs; if (f < B.hl || f > B.hl + 30 || Math.abs(dx * B.cs - dz * B.sn) > 2.3 || c.sn * B.sn + c.cs * B.cs < 0.7) continue;
+      asked.set(c, S.time); c.pace = Math.min(1.25, c.pace + 0.25); const s = c.plan[c.at]; if (s?.lane && s.n > 1 && !c.want) { c.want = s.li < s.n - 1 ? 1 : -1; c.wantT = 1; c.coolT = 16; }
+      if (S.time - spoke > 45 && !c.bike && S.rnd() < 0.6) { spoke = S.time; g.events.emit('say', { who: S.rnd() < 0.5 ? 'uncle' : 'anneh', line: SHOO[Math.floor(S.rnd() * SHOO.length)], x: c.x, y: c.y + 1.5, z: c.z, from: 'world' }); } return; }
+  }
   const lamps = (c: Auto, dt: number) => {
     const h = c.h, dark = g.env.night > 0.25 || g.env.rain > 0.3; if (c.flashT > 0) c.flashT -= dt; h.headlights = c.doing === 'parked' ? false : c.flashT > 0 ? Math.floor(c.flashT * 7) % 2 === 0 || (dark && c.flashT < 0.1) : dark || c.bike;
     h.indicator = c.doing === 'hit' || c.doing === 'dazed' || (c.pauseT > 0.05 && c.angry > 0.5) ? 2 : c.doing === 'drive' ? c.sign : 0; // 2 = hazard lights
@@ -52,10 +60,13 @@ export function createTraffic(g: Game): Traffic {
       if (!life.room()) return null; const c = life.make(kind); if (!c) return null; c.x = x; c.z = z; face(c, heading); c.y = g.world.groundY(x, z, 0); if (mover.hits(c, x, z, c.sn, c.cs, 0.2)) { g.fleet.free(c.h); return null; }
       const e = g.world.nearestEdge(x, z, 14); if (e && e.dist < e.edge.width / 2 + 2 && Math.min(Math.abs(wrap(e.heading - heading)), e.edge.lanesB ? Math.abs(wrap(e.heading + Math.PI - heading)) : 9) < 0.9 && mover.settle(c)) mover.pose(c); else { c.doing = 'parked'; c.parked = true; mover.pose(c); } cars.push(c); return c;
     },
+    lead(kind, x, z, heading) { const c = life.room() ? life.make(kind) : null; if (!c) return null; c.x = x; c.z = z; face(c, heading); c.y = g.world.groundY(x, z, 0); c.doing = 'led'; mover.pose(c); cars.push(c); return c; },
+    dismiss(c) { S.remove(c as Auto); },
     update(dt) {
       if (dt <= 0) return; S.time += dt; S.hour = g.env.hour; S.easy = g.coach.tutorial && !g.shift.done[0]; if (first) { first = false; g.camera.updateMatrixWorld(); } watchBus(dt); S.sirens.length = 0; for (const c of cars) if (c.police && c.h.siren) S.sirens.push(c); if (police.on || S.sirens.length) police.update(dt);
       life.update(dt, clamp(T.density, 0, 1.5) * (g.coach.tutorial ? 0.6 : 1));
       if ((g.bus.horn || (S.busStill > 13 && !S.busServing && Math.floor(S.time) % 3 === 0 /* somebody else loses patience */)) && g.mode === 'drive') { const B = S.bus; for (const c of cars) { const dx = c.x - B.x, dz = c.z - B.z, f = dx * B.sn + dz * B.cs; if (f < 0 || f > B.hl + 20 || Math.abs(dx * B.cs - dz * B.sn) > 4) continue; c.pauseT = 0; if (c.doing === 'dazed' && c.waitT < 60) c.waitT = Math.min(c.waitT, 0.4); if (c.speed < 0.2 && c.why !== 'light') c.still += dt * 3; } } // the horn wakes up whoever stands in front
+      if (g.bus.horn && g.mode === 'drive' && !g.jobs.closed) shoo();
       let budget = 4 + cars.length / 4; // decisions are spread over the steps
       for (let i = cars.length - 1; i >= 0; i--) {
         const c = cars[i]; if (!c) continue;

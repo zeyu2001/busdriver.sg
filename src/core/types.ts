@@ -218,6 +218,8 @@ export interface Going { id: string; t: number; x: number; z: number; h: number;
 export interface SaveData {
   going?: Going;
   v: 1; money: number; xp: number; hints: Record<string, 1>; routes: Record<string, { stars: number; best: number; plays: number }>;
+  /** The night race: best time, best place, starts, wins. */ prix?: { time: number; place: number; runs: number; wins: number };
+  /** Fines not paid yet: the next money earned goes there. */ owed?: number;
   /** Races against Uncle Seng: won, lost. */ seng?: [number, number];
   collected: Record<string, string[]>; /** Most stars for a photo of each thing. */ photos?: Record<string, number>; /** Surprises met so far: how often, and when last (Date.now). */ met?: Record<string, [number, number]>; buses: string[]; liveries: string[]; horns: string[]; ornaments: string[];
   equip: { bus: BusKind; livery: string; horn: string; ornament: string };

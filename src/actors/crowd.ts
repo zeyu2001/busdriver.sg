@@ -90,7 +90,7 @@ roughnessFactor = vKind < .5 ? max( roughnessFactor, .8 ) : vKind < 1.5 ? mix( r
 
 export function createCrowd(q: Quality): Crowd {
   const MAX = q.maxPeds + 40, low = q.tier === 'low', STEPS = low ? [4, 13] : q.tier === 'mid' ? [6, 24] : [7.5, 30], FAR = low ? 160 : 320;
-  const VEST = 8; // the captain with this seed wears the orange vest
+  const VEST = 8; // the captain with this seed wears the pink vest of a work order
   // ---- models
   const made = part('people', () => dress(low)), built = made.geos.map(unflat), props = made.props as Record<PropId, number[]>, models = {} as Record<PedKind, Model[]>;
   const nv = built.reduce((n, g) => n + g.getAttribute('position').count, 0), ni = built.reduce((n, g) => n + g.getIndex()!.count, 0);

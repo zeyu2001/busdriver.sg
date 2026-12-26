@@ -40,7 +40,7 @@ export const otters: Act = {
         if (on && d < 34 && d > 1.5 && Math.abs(b.speed) < 2.2) waited += dt;
         if (!thanked && (done === n || (scared && time > 6 && !on))) {
           thanked = true; const p = { x: o.x, y: 1.6, z: o.z };
-          if (scared) { g.law.add(0.3, 'Otters ran for their lives'); t.tell(g, 'auntie', ['Aiyoh, the otters! They got more fans than you, you know.', 'So cute! Last week they ate somebody\'s koi. Eight thousand dollar.', 'See the small one! Behind! Wait for the small one!']); }
+          if (scared) { g.law.add(0.3, 'Otters ran for their lives'); t.tell(g, 'auntie', ['Aiyoh, the otters! They got more fans than you, you know.', 'So cute! The small one just learn how to swim.', 'See the small one! Behind! Wait for the small one!']); }
           else if (waited > 0.8) { g.points(60, 'Bishan family say thank you', p); sound.at('squeak', o.x, 0.3, o.z, 0.8, 1.2); t.tell(g, 'uncle', ['Even the otters have right of way. Correct, correct.', 'No ticket, no card, all walk. Correct what.', 'The big one nodded at you. I saw.'][Math.floor(g.random() * 3)]); }
           else if (d < 60) g.points(15, 'Otters crossed', p);
         }

@@ -18,6 +18,7 @@ export interface Facts {
   calmSum: number;           // ... in all
   safe: number;              // seconds since something rough happened
   red: number;               // metres to a red light ahead, or Infinity
+  tail: number;              // seconds behind somebody slow on the move
   block: number;             // seconds something has been standing in front of a slow bus
   pavement: number; wild: number /* no road anywhere near */; reverse: number; steered: number; walked: number; ran: number; // seconds
   jam: number;               // seconds of pushing without getting anywhere
@@ -28,7 +29,7 @@ export function createFacts(g: Game): Facts & { tick(dt: number): void; begin(fi
   const loc = { x: 0, z: 0 }, w = g.world; let slow = 0, odo0 = g.bus.odo, ax = 0, az = 0, doorStop = -1, nextWas = 0;
   const f = {
     T: 0, drive: false, walk: false, tut: false, old: finished(), v: 0, moved: 0, stop: null as BusStop | null, togo: Infinity, wide: 0, near: false, good: false, ready: false, reach: false, open: 0, served: false, passed: 0, left: Infinity,
-    still: 0, calm: 0, calmSum: 0, safe: 99, red: Infinity, block: 0, pavement: 0, wild: 0, reverse: 0, steered: 0, walked: 0, ran: 0, jam: 0, busLane: false,
+    still: 0, calm: 0, calmSum: 0, safe: 99, red: Infinity, tail: 0, block: 0, pavement: 0, wild: 0, reverse: 0, steered: 0, walked: 0, ran: 0, jam: 0, busLane: false,
     begin(first: boolean) { Object.assign(f, { tut: first, moved: 0, passed: 0, left: Infinity, open: 0, served: false, still: 0, calm: 0, calmSum: 0, safe: 99, block: 0, pavement: 0, wild: 0, reverse: 0, jam: 0, red: Infinity, steered: 0, walked: 0, ran: 0 }); odo0 = g.bus.odo; doorStop = -1; nextWas = g.shift.next; },
     tick(dt: number) {
       const b = g.bus, r = g.shift.route; f.drive = g.mode === 'drive'; f.walk = g.mode === 'walk'; if (!f.drive && !f.walk) return;
@@ -61,7 +62,7 @@ export function createFacts(g: Game): Facts & { tick(dt: number): void; begin(fi
       for (const c of g.traffic.cars) { b.toLocal(c.x, c.z, loc); if (loc.z > nose && loc.z < nose + 9 && Math.abs(loc.x) < 1.7 && Math.abs(c.speed) < 0.5) { hit = true; break; } }
       if (!hit) for (const d of [2.5, 5.5]) { const s = Math.sin(b.heading), c = Math.cos(b.heading); if (g.peds.near(b.x + s * (nose + d), b.z + c * (nose + d), 1.5)) { hit = true; break; } }
     }
-    f.block = hit ? f.block + dt : 0;
+    f.block = hit ? f.block + dt : 0; const cap = e ? e.edge.speed / 3.6 : 14; let slow = false; if (v > 1 && v < cap * 0.72 && f.red > 70 && f.togo > 90) for (const c of g.traffic.cars) { if (c.police || c.speed < 0.8 || c.speed > cap * 0.7 || Math.cos(c.heading - b.heading) < 0.8) continue; b.toLocal(c.x, c.z, loc); if (loc.z > nose && loc.z < nose + 22 && Math.abs(loc.x) < 1.8) { slow = true; break; } } f.tail = slow ? f.tail + dt : Math.max(0, f.tail - dt * 1.5);
   }
   const E = g.events; E.on('bus:brake', (e) => { if (e.hard > 0.4) f.safe = 0; }); E.on('bus:bump', () => { f.safe = 0; }); E.on('offence', () => { f.safe = Math.min(f.safe, 1); });
   return f;

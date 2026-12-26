@@ -21,7 +21,7 @@ export const DRINKS: Drink[] = [
   { id: 'kopi_siew_dai', name: 'Kopi siew dai', price: 1.5, what: 'Less sweet.', says: 'Siew dai ah. Doctor say, right?', perk: { comfort: 0.6 } },
   { id: 'kopi_peng', name: 'Kopi peng', price: 1.9, what: 'With ice.', says: 'Kopi peng! Drink before the ice win.', perk: { points: 1.15 } },
   { id: 'teh_tarik', name: 'Teh tarik', price: 1.8, what: 'Pulled tea, with foam.', says: 'Teh tarik! See, one metre, never spill.', perk: { comfort: 0.5 } },
-  { id: 'teh_c_peng', name: 'Teh-C peng', price: 1.9, what: 'Iced tea, evaporated milk.', says: 'Teh-C peng! Shake first, hor.', perk: { points: 1.15 } },
+  { id: 'teh_c_peng', name: 'Teh-C peng', price: 1.9, what: 'Iced tea, evaporated milk.', says: 'Teh-C peng! Stir first, hor.', perk: { points: 1.15 } },
   { id: 'yuan_yang', name: 'Yuan yang', price: 2, what: 'Coffee and tea together.', says: 'Yuan yang! Cannot decide, take both.', perk: { comfort: 0.75, points: 1.1 } },
   { id: 'barley', name: 'Barley, less sweet', price: 1.6, what: 'Cooling. Good for heaty people.', says: 'Barley! Very cooling. You look heaty.', perk: { cool: 2 } },
   { id: 'bandung', name: 'Bandung', price: 2.2, what: 'Rose syrup and milk.', says: 'Bandung! Pink one, no need shy.', perk: { cool: 1.7, comfort: 0.8 } },

@@ -5,8 +5,8 @@ import type { Seg } from './net';
 
 /** Anything with a size that stands or moves on the road: cars, the player's bus, the player on foot. */
 export interface Thing { x: number; y: number; z: number; sn: number; cs: number; hl: number; hw: number; hr: number; speed: number; who: 'car' | 'bus' | 'me' }
-/** drive: on its lane. hit: sliding. dazed: hazard lights, collecting himself. turn: getting straight again. free: police steering by hand. */
-export type Doing = 'drive' | 'hit' | 'dazed' | 'turn' | 'free' | 'parked';
+/** drive: on its lane. hit: sliding. dazed: hazard lights, collecting himself. turn: getting straight again. free: police steering by hand. led: a racer of prix/, moved from there. */
+export type Doing = 'drive' | 'hit' | 'dazed' | 'turn' | 'free' | 'parked' | 'led';
 export type Why = '' | 'light' | 'car' | 'bus' | 'me' | 'yield' | 'person' | 'halt' | 'room';
 export interface Halt { seg: Seg; s: number; t: number; stop: number /* BusStop id, or -1: a taxi and its passenger */; begun: boolean }
 

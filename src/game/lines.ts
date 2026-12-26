@@ -470,13 +470,15 @@ const SCRIPT: Record<Situation, Row[]> = {
   boss_early: boss('Too early, too early. Wait for people.'),
   boss_crash: boss('Captain? What was that sound? Captain!', 'The bus very expensive, you know. More than my flat.'),
   boss_pavement: boss('Why my screen show you on the pavement? Come down!', 'Road is the grey one, captain. The grey one.', 'Pavement got uncle, got pram, got cat. Now got bus also.', 'You looking for parking or what? That one is for people.', 'Captain, the bus stop is beside the pavement. Beside.'),
-  boss_speeding: boss('Captain, this one bus, not aeroplane.', 'The night race is in September. Slow down.', 'So fast for what? The next stop will not run away.'),
+  boss_speeding: boss('Captain, this one bus, not aeroplane.', 'The night race is not today. Slow down.', 'So fast for what? The next stop will not run away.'),
   boss_missed_stop: boss('Eh, you miss one stop! People waving, you know.'),
   boss_praise: boss('Perfect stop. Wah, zai ah you.', 'Wah, today I got nothing to scold.'),
   boss_night: boss("Night shift ah. Careful hor. Don't fall asleep."),
   boss_lost: boss('Captain, you go where? The route is the other side.'),
 };
 
+/** Set by the main loop. A "Morning" is for the morning. */ export const clock = { hour: 8 };
+export const fits = (t: string) => !/^Morning|Morning ah/.test(t) || (clock.hour > 5 && clock.hour < 11.7);
 export const LINES = Object.fromEntries(
   Object.entries(SCRIPT).map(([sit, rows]) => [sit, rows.map(([who, text], i) => ({ id: `${sit}.${i + 1}`, who: who.split(' ') as SpeakerKind[], text }))]),
 ) as Record<Situation, Line[]>;

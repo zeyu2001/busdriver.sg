@@ -21,24 +21,24 @@ export const tour: Draw = (d: Desk) => {
   const down = () => { stage = 'down'; const h = R.here(); if (h) R.search(h, 900); const l = h ? R.stands(90, 900).sort((p, q) => p.d - q.d) : []; end = l[0] ?? null; if (end) { d.mark(end.stop); d.goal(`Let them off at ${nameOf(end)}`, { x: end.stop.bx, z: end.stop.bz }); } else { d.mark(null); d.goal('Let them off, anywhere on the left'); } };
   const pay = () => 6 + shots * 3 + nice;
   d.on('bus:horn', ((e: { on: boolean }) => { if (e.on && near && !near.loud) { near.loud = true; near.t += 1.6; g.points(20, 'Everybody looks', { x: g.bus.x, y: g.bus.y + 4, z: g.bus.z }); } }) as never);
-  d.mei(`${crew.all.length === 4 ? 'Four' : 'Six'} tourists at ${nameOf(from)}. They want to see the whole of Singapore. They have five minutes.`); d.mark(from.stop); d.goal('Pick up the tourists', { x: from.stop.bx, z: from.stop.bz }, 'Job: up to $18');
+  d.mei(`${crew.all.length === 4 ? 'Four' : 'Six'} tourists at ${nameOf(from)}. They want to see the whole Singapore. Got five minutes only.`); d.mark(from.stop); d.goal('Pick up the tourists', { x: from.stop.bx, z: from.stop.bz }, 'Job: up to $18');
   return {
-    no: 'The tourists went by themselves. They are in the MRT now, taking pictures of the map.',
+    no: 'The tourists go themselves already. Now they in the MRT, taking photo of the map.',
     step(dt) {
       if (stage === 'fetch') {
         const s = from.stop; if (d.far(s) < 170) crew.wait(s, 'wave'); if (d.phase !== 'on') return; const ok = d.here(s) && crew.close(); d.dock(s, ok ? 'They are getting in' : 'A bit closer to them'); const all = crew.board(d.open && ok); if (crew.aboard) d.early = false;
-        if ((crew.aboard && d.far(s) > 60) || (all && (crew.aboard || (d.open && ok)))) { d.early = false; stage = 'see'; d.left = 300; blips(); aim(); d.hint('Any order'); d.tell('tourist', 'Hello! We have a list. It has forty things.'); } return;
+        if ((crew.aboard && d.far(s) > 60) || (all && (crew.aboard || (d.open && ok)))) { d.early = false; stage = 'see'; d.left = 300; blips(); aim(); d.hint('Three places, any order'); d.tell('tourist', 'Hello! We have a list. It has forty things.'); } return;
       }
       if (stage === 'see') {
-        if ((lookT -= dt) <= 0) { lookT = 0.5; const was = next; for (const s of todo) if (Math.hypot(s.x - g.bus.x, s.z - g.bus.z) < Math.hypot(next.x - g.bus.x, next.z - g.bus.z) * 0.8) next = s; if (next !== was) aim(); }
+        if ((lookT -= dt) <= 0) { lookT = 0.5; const was = next; for (const s of todo) if (Math.hypot(s.x - g.bus.x, s.z - g.bus.z) < Math.min(110, Math.hypot(next.x - g.bus.x, next.z - g.bus.z) * 0.6)) next = s; /* only for a place they are practically at */ if (next !== was) aim(); }
         const v = Math.abs(g.bus.speed); near = null; for (const s of todo) if (Math.hypot(s.x - g.bus.x, s.z - g.bus.z) < s.r) near = s; const s = near as (typeof todo)[number] | null;
         if (s) { d.hint(v > SLOW ? 'Slow down for the picture' : s.loud ? 'Say “kopi”!' : 'Hold it… horn for a smile'); if (v < SLOW) s.t += dt * (v < 0.5 ? 1.5 : 1); if (s.t > 2.6) snap(s, v < 0.5); } else if (d.left < 292) d.hint(have);
-        if (d.left <= 0 && stage === 'see') { if (shots) { d.mei('Time is up, they have a plane. Let them off, one picture is also a picture.'); d.left = Infinity; down(); } else { d.lose(2, 'One star review', '“Driver very fast. We saw a tree”', 'They wrote a review already. It has only one star, and a picture of a tree.', 'boss', true); stage = 'sorry'; d.goal('Let them off, anywhere on the left'); } } return;
+        if (d.left <= 0 && stage === 'see') { if (shots) { d.mei('Time up, they got plane to catch. Let them alight. One photo also is photo.'); d.left = Infinity; down(); } else { d.lose(2, 'One star review', '“Driver very fast. We saw a tree”', 'They write review already. One star only, and one photo of a tree.', 'boss', true); stage = 'sorry'; d.goal('Let them off, anywhere on the left'); } } return;
       }
       if (stage === 'down' && end && (late += dt) > 110) { end = null; d.mark(null); d.goal('Let them off, anywhere on the left'); } // never a job without an end
       const s = end?.stop ?? null; if (stage === 'down') d.left = Infinity; if (stage === 'down' && s && d.far(s) < 70) d.dock(s, 'Bye bye, bye bye');
       if (crew.leave(d.open && (stage === 'sorry' || !s || d.here(s)), stage === 'sorry' ? null : s, stage === 'sorry' ? 'phone' : 'wave')) { if (stage === 'sorry') d.phase = 'over'; else d.win(pay(), 'City tour', `${shots} of 3 pictures${nice ? ', and a tip for the good ones' : ''}, ${mmss(d.t)} min`, pick(g, ['Best bus in the world! We will tell the hotel.', 'Thank you! Which way is Malaysia? We have one hour.']), 'tourist', crew.one('tourist')); }
-      else if ((stage === 'sorry' || !end) && (sorry += dt) > 40) { d.mei('They got down at the red light. They took a picture of it.'); d.phase = 'over'; }
+      else if ((stage === 'sorry' || !end) && (sorry += dt) > 40) { d.mei('They alight at the red light. Then they take photo of the red light.'); d.phase = 'over'; }
     },
   };
 };

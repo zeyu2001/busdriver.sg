@@ -67,15 +67,15 @@ export function createLife(S: Sim, mind: Mind, mover: Mover): Life {
 
   return {
     make, put, reach, seen,
-    room() { if (cars.length < q.maxCars) return true; let best: Auto | null = null, bd = 0; for (const c of cars) if (!(c.police && c.h.siren) && !seen(c.x, c.y, c.z)) { const d = Math.hypot(c.x - g.px, c.z - g.pz); if (d > bd) { bd = d; best = c; } } if (!best) return false; drop(best); return true; },
+    room() { if (cars.length < q.maxCars) return true; let best: Auto | null = null, bd = 0; for (const c of cars) if (!(c.police && c.h.siren) && c.doing !== 'led' && !seen(c.x, c.y, c.z)) { const d = Math.hypot(c.x - g.px, c.z - g.pz); if (d > bd) { bd = d; best = c; } } if (!best) return false; drop(best); return true; },
     clear(x, z, r) { for (let i = cars.length - 1; i >= 0; i--) if (Math.hypot(cars[i].x - x, cars[i].z - z) < r) drop(cars[i]); quiet = { x, z, r: Math.min(r, 45), t: 4 }; },
     update(dt, density) {
       const x = g.px, z = g.pz, jump = Math.hypot(x - lastX, z - lastZ) > 60; lastX = x; lastZ = z; quiet.t -= dt; poolT -= dt; purgeT -= dt; parkT -= dt; fr.setFromProjectionMatrix(pm.multiplyMatrices(g.camera.projectionMatrix, g.camera.matrixWorldInverse));
-      if (jump) { for (let i = cars.length - 1; i >= 0; i--) if (Math.hypot(cars[i].x - x, cars[i].z - z) > reach + 20) drop(cars[i]); poolT = 0; } if (poolT <= 0) { poolT = 0.8; refill(); }
+      if (jump) { for (let i = cars.length - 1; i >= 0; i--) if (cars[i].doing !== 'led' && Math.hypot(cars[i].x - x, cars[i].z - z) > reach + 20) drop(cars[i]); poolT = 0; } if (poolT <= 0) { poolT = 0.8; refill(); }
       const cap = q.maxCars - (S.sirens.length ? 0 : q.tier === 'low' ? 1 : 2), goal = Math.min(cap, Math.round(Math.min(want, cap * 1.02 * Math.min(1, dayFactor(S.hour) + 0.12)) * density)); let n = cars.length;
       if (jump) { for (let i = 0; i < 6 && n < goal; i++) park(); for (let i = 0; i < goal * 3 && cars.length < goal; i++) spawnOne(true); } else { if (parkT <= 0) { parkT = 1.5; if (n < goal) park(); } n = cars.length; if (n < goal) spawnOne(false); }
       // far away, or no longer needed: gone. A few checks each step are enough
-      for (let k = 0; k < 4 && cars.length; k++) { sweep = (sweep + 1) % cars.length; const c = cars[sweep], d = Math.hypot(c.x - x, c.z - z), far = d > reach + 30; if (c.police && c.h.siren) continue; if (far || (d > 66 && c.doing !== 'parked' && (c.still > 30 && c.why !== 'light' || (n > goal + 1 && d > 90) || (d > reach * 0.62 && n >= goal && E[c.plan[c.at]?.edge.id ?? 0].cls > 4 && S.rnd() < 0.05)) && !seen(c.x, c.y, c.z))) drop(c); }
+      for (let k = 0; k < 4 && cars.length; k++) { sweep = (sweep + 1) % cars.length; const c = cars[sweep], d = Math.hypot(c.x - x, c.z - z), far = d > reach + 30; if ((c.police && c.h.siren) || c.doing === 'led') continue; if (far || (d > 66 && c.doing !== 'parked' && (c.still > 30 && c.why !== 'light' || (n > goal + 1 && d > 90) || (d > reach * 0.62 && n >= goal && E[c.plan[c.at]?.edge.id ?? 0].cls > 4 && S.rnd() < 0.05)) && !seen(c.x, c.y, c.z))) drop(c); }
       if (purgeT <= 0) { purgeT = 20; net.purge(x, z); }
     },
   };

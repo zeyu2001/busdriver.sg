@@ -1,0 +1,25 @@
+// The police tester: a chase with a road block, and an officer running after the captain. node tools/police.mjs [times], env SHOT=dir for pictures, Q, W, H, BASE
+import { chromium } from 'playwright-core';
+import { slot, CHROME, ARGS } from './slot.mjs'; await slot();
+const W = +(process.env.W || 1280), H = +(process.env.H || 720), dir = process.env.SHOT, times = +(process.argv[2] || 2), b = await chromium.launch({ executablePath: CHROME, headless: false, args: ARGS }), p = await (await b.newContext({ viewport: { width: W, height: H } })).newPage(); let n = 0;
+p.on('console', (m) => { if (m.type() === 'error' && n++ < 8) console.log('error', m.text().slice(0, 400)); }); p.on('pageerror', (e) => console.log('ERR', e.message.slice(0, 300)));
+const shot = async (name) => { if (dir) { await p.waitForTimeout(700); await p.screenshot({ path: `${dir}/${name}.png` }); } };
+await p.goto((process.env.BASE || 'http://localhost:5180') + `/?free&mute&q=${process.env.Q || 'low'}&dpr=1`, { waitUntil: 'load' }); await p.waitForFunction('window.__ready===true', null, { timeout: 120000 }); await p.evaluate(`import('/src/dev/jobber.ts')`);
+await p.evaluate(`(() => { const g = game; window.T = { toasts: [], says: [], block: 0, passed: '' }; const t = g.hud.toast.bind(g.hud); g.hud.toast = (a, b, c) => { T.toasts.push(g.time.toFixed(0) + ' ' + a + ' / ' + b); if (/Road block/.test(a)) T.block = g.time; if (/Through the gap/.test(a)) T.passed = 'through'; t(a, b, c); }; g.events.on('say', (e) => { if (e.who === 'police' || e.who === 'boss') T.says.push(e.who + ': ' + e.line); }); })()`);
+const SPOTS = [[0, 0], ...(await p.evaluate(`['Opp Suntec City','Orchard Station/Lucky Plaza','Tiong Bahru Station','Clarke Quay Station Exit E','Maxwell Station Exit 2'].map(n=>game.world.stops.find(s=>s.name===n)).filter(Boolean).map(s=>[s.bx,s.bz,s.heading])`))];
+for (let i = 0; i < times; i++) {
+  await p.evaluate(`Object.assign(T, { block: 0, passed: '' }); T.toasts.length = T.says.length = 0;`); const at = SPOTS[1 + (i % (SPOTS.length - 1))];
+  const r = await p.evaluate(`jobber.run('', ${JSON.stringify(at)}, 'cruise', { max: 200, top: 60, until: (t) => { const g = game; g.save.money = 50; if (t > 2 && !T.passed) g.law.level = Math.max(g.law.level, 4.9); if (t > 2 && t < 2.2) { g.law.level = 3.9; g.law.add(1, 'test'); } if (T.block && !T.pos) { const c = g.traffic.cars.filter((c) => c.police && c.h.siren && Math.hypot(c.x - g.bus.x, c.z - g.bus.z) > 90); T.pos = c.map((c) => [c.x, c.z]); } if (T.pos?.length && !T.seen && Math.hypot(T.pos[0][0] - g.bus.x, T.pos[0][1] - g.bus.z) < 42) { T.seen = 1; return true; } return !!T.passed || t > 170; } })`).catch((e) => ({ error: String(e) }));
+  console.log('block', JSON.stringify(await p.evaluate(`({ blockAt: T.block, pos: T.pos, near: !!T.seen, passed: T.passed })`)), 'bumps', (r.bumps || []).slice(-4).join('; '), 'stuck', (r.stuck || []).join('; '), r.error || '', (r.errors || []).join()); await shot(`block${i}`);
+  await p.evaluate(`(async () => { for (let k = 0; k < 8 && !T.passed; k++) { robot.sim(3, () => { jobber.drive(1 / 30, 'cruise'); return !!T.passed; }); await new Promise((r) => setTimeout(r, 30)); } })()`); await shot(`block${i}_after`);
+  console.log(await p.evaluate(`[...T.toasts, ...T.says].join('\\n   ')`)); await p.evaluate(`T.pos = null; T.seen = 0;`);
+}
+// on foot: stand still, jog, sprint
+for (const how of ['stand', 'jog', 'sprint']) {
+  await p.evaluate(`Object.assign(T, { block: 0, passed: '' }); T.toasts.length = T.says.length = 0; game.law.reset(); game.traffic.chase(false);`);
+  await p.evaluate(`jobber.run('', ${JSON.stringify(SPOTS[2])}, 'cruise', { max: 90, until: (t) => { const g = game; if (t > 2 && t < 2.2) { g.law.level = 3.9; g.law.add(1, 'test'); } return t > 5 && g.traffic.chasing < 45; } })`);
+  const out = await p.evaluate(`(async () => { const g = game, i = g.input; let t0 = g.time, res = ''; robot.stop(); robot.sim(4, () => { i.throttle = 0; i.brake = 1; i.handbrake = true; return Math.abs(g.bus.speed) < 0.1; }); g.foot.exit(); const n0 = T.toasts.length; const S = { min: 999, on: 0 };
+    for (let k = 0; k < 70 && !res; k++) { robot.sim(1, () => { i.brake = 0; if ('${how}' !== 'stand' && g.view === 'walk') { const c = g.traffic.cars.filter((c) => c.police && c.h.siren).sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; i.moveX = 0; i.moveY = 1; i.run = '${how}' === 'sprint'; } return T.toasts.length > n0; }); await new Promise((r) => setTimeout(r, 20)); if (T.toasts.length > n0) res = T.toasts[T.toasts.length - 1]; if ('${how}' === 'jog' && k === 6) await 0; }
+    return { view: g.view, res, secs: Math.round(g.time - t0), chasing: Math.round(g.traffic.chasing), says: T.says.slice(-5), keys: Object.keys(i).filter((k) => /run|move|sprint/.test(k)) }; })()`); console.log(how, JSON.stringify(out)); await shot(`foot_${how}`); await p.evaluate(`game.foot.enter(); game.input.moveY = 0;`); await p.waitForTimeout(2500);
+}
+await b.close();

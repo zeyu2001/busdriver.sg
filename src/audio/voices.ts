@@ -1,7 +1,7 @@
 // Plays the recorded lines of src/game/lines.ts and shows their subtitles.
 // Each file in public/voice is many small mp3 clips in a row; index.json holds [file, first byte, bytes, ms] per clip,
 // so we keep only the packed 4 MB in memory and decode a clip when somebody opens their mouth.
-import { LINES, type Line, type Situation } from '../game/lines';
+import { LINES, fits, type Line, type Situation } from '../game/lines';
 import type { EventBus, SpeakerKind } from '../core/types';
 
 export type VoiceChannel = 'world' | 'bus' | 'radio' | 'announce';
@@ -133,7 +133,7 @@ export function createVoices(events: EventBus, ctx: AudioContext, out: AudioNode
     pick(sit, who) {
       const t = now();
       if ((coolUntil.get(sit) ?? 0) > t) return null;
-      const all = LINES[sit].filter((l) => !who || l.who.includes(who));
+      const all = LINES[sit].filter((l) => (!who || l.who.includes(who)) && fits(l.text));
       if (!all.length) return null;
       // least recently used half, then chance
       const old = all.slice().sort((a, b) => (lastUsed.get(a.id) ?? 0) - (lastUsed.get(b.id) ?? 0));

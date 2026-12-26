@@ -27,6 +27,7 @@ export interface Bus {
   throttle: number; brake: number;
   doorsWant: boolean; doorF: number; doorR: number;   // 0 shut .. 1 open
   indicator: -1 | 0 | 1; head: boolean; kneel: number; horn: boolean;
+  push: number;             // m/s² on top of the engine: a race, and only while the pedal is down
   hold: boolean;            // true = the game keeps it still (cutscenes, results)
   odo: number;              // metres driven
   stuck: number;            // seconds the player has been pushing without moving
@@ -56,6 +57,8 @@ export interface Traffic extends System {
   /** Remove cars within r metres (before the player is put somewhere). */
   clear(x: number, z: number, r: number): void;
   spawnAt(kind: CarKind, x: number, z: number, heading: number): Car | null;
+  /** A car that the caller moves by hand (x, z, heading, speed) until he dismisses it. A knock is added to its hitX, hitZ and spin and does nothing else. */
+  lead(kind: CarKind, x: number, z: number, heading: number): Car | null; dismiss(c: Car): void;
   density: number;          // 0..1.5, set by time of day and events
 }
 export interface Peds extends System {
@@ -98,7 +101,9 @@ export interface Coach extends System { tutorial: boolean; /** Show a hint once 
 /** Random things that happen. */
 export interface Happen extends System { force(id: string): void; readonly current: string | null; /** Where a surprise is going on close ahead of the bus: worth a look. */ readonly spot?: { x: number; z: number } | null }
 /** Paid jobs in free roam. */
-export interface Jobs extends System { /** One is on offer or running: nobody else should suggest anything. */ readonly busy: boolean; /** One is under way: somebody waits for the bus. */ readonly taken: boolean; /** The kopi cup counts now, without a shift. */ readonly cup: boolean; /** People of the job who sit in the bus now. */ readonly riders: number; blips: Blip[]; /** The way there, for the maps. */ readonly way: RouteDef | null; /** The next piece of it, for the arrow. */ readonly lead: { x: number; z: number; dist: number } | null }
+export interface Jobs extends System { /** One is on offer or running: nobody else should suggest anything. */ readonly busy: boolean; /** One is under way: somebody waits for the bus. */ readonly taken: boolean; /** The night race is on: the roads are closed, no rules but its own. */ readonly closed: boolean; readonly prix: Prix; /** The kopi cup counts now, without a shift. */ readonly cup: boolean; /** People of the job who sit in the bus now. */ readonly riders: number; blips: Blip[]; /** The way there, for the maps. */ readonly way: RouteDef | null; /** The next piece of it, for the arrow. */ readonly lead: { x: number; z: number; dist: number } | null }
+/** The night race round Marina Bay. */
+export interface Prix { /** Has the player earned it yet? */ readonly open: boolean; readonly on: boolean; /** Go there and race. */ start(): void; stop(): void; readonly stage: string; readonly place: number }
 export interface Objective { text: string; sub?: string; x?: number; z?: number }
 
 export interface Game extends Ctx {

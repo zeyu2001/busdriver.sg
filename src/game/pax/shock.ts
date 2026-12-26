@@ -13,7 +13,7 @@ interface Cry { t: number; text: string; x: number; z: number; side: number }
 
 export interface Shock { /** Thrown about: 1 = everybody holds on, 2 = like a crash. */ hit(k: 1 | 2, on: Folk[], sit?: 'hard_brake' | 'sharp_turn'): void; update(dt: number, on: Folk[], inside: Inside, frame: THREE.Matrix4): void; /** Is this rider on the floor? */ down(p: Folk): boolean; readonly loose: number; clear(): void }
 export function createShock(g: Game, talk: Talk): Shock {
-  const fell = new Map<Folk, number>(), cries: Cry[] = [], fruit: Orange[] = [], v = new THREE.Vector3(), m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), axis = new THREE.Vector3(), dq = new THREE.Quaternion(); let mesh: THREE.InstancedMesh | null = null, cool = 0, last = -1, age = 0, told = false, bags = 0, hardT = 0, topV = 0;
+  const fell = new Map<Folk, number>(), cries: Cry[] = [], fruit: Orange[] = [], v = new THREE.Vector3(), m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), axis = new THREE.Vector3(), dq = new THREE.Quaternion(); const bag: string[] = [], cry = () => { if (!bag.length) { bag.push(...CRIES); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(g.random() * (i + 1)), t = bag[i]; bag[i] = bag[j]; bag[j] = t; } } return bag.pop()!; }; /* each once before one comes again */ let mesh: THREE.InstancedMesh | null = null, cool = 0, last = -1, age = 0, told = false, bags = 0, hardT = 0, topV = 0;
   function spill(on: Folk[]) { // one bag a stop is enough
     if (fruit.length || bags > 1 || g.time - last < 40) return; const p = on.find((q) => q.st === 'ride' && (q.who === 'auntie' || q.who === 'makcik' || q.who === 'akka') && q.y < 2) ?? on.find((q) => q.st === 'ride' && q.y < 2); if (!p) return;
     last = g.time; bags++; age = 0; told = false; for (let i = 0; i < FRUIT; i++) fruit.push({ x: clamp(p.x * 0.4, -0.3, 0.3) + (g.random() - 0.5) * 0.2, y: 0.9, z: p.z + (g.random() - 0.5) * 0.3, vx: (g.random() - 0.5) * 1.2, vy: 1 + g.random(), vz: 1 + g.random() * 2, out: false, spin: new THREE.Quaternion() });
@@ -42,7 +42,7 @@ export function createShock(g: Game, talk: Talk): Shock {
     clear() { fell.clear(); cries.length = 0; drop(); cool = 0; bags = 0; last = -1e3; hardT = topV = 0; },
     hit(k, on, sit = 'hard_brake') {
       if (!on.length || cool > 0) return; cool = k === 2 ? 3 : 4.5; talk.say(sit, on, false, true);
-      const n = Math.min(k === 2 ? 4 : 2, on.length), L = g.bus.spec.wheelbase / 2 + 1; for (let i = 0; i < n; i++) cries.push({ t: 1.7 + 0.12 + i * 0.28 + g.random() * 0.15, text: CRIES[Math.floor(g.random() * CRIES.length)], x: 0, z: L - (i + 0.5) * ((2 * L) / n), side: i % 2 ? -1 : 1 });
+      const n = Math.min(k === 2 ? 4 : 2, on.length), L = g.bus.spec.wheelbase / 2 + 1; for (let i = 0; i < n; i++) cries.push({ t: 1.7 + 0.12 + i * 0.28 + g.random() * 0.15, text: cry(), x: 0, z: L - (i + 0.5) * ((2 * L) / n), side: i % 2 ? -1 : 1 });
       for (const p of on) if (p.st === 'ride' && p.seat < 0 && (k === 2 ? g.random() < 0.7 : p.r < 0.2)) fell.set(p, LIE + g.random() * 0.8); if (k === 2 || g.random() < 0.6) spill(on); if (k === 2) g.shake(0.25);
     },
     update(dt, on, inside, B) {

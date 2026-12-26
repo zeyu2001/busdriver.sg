@@ -38,7 +38,7 @@ export function createMover(S: Sim, mind: Mind): Mover {
 
   // ---- a knock: from now on friction, walls and other cars decide
   function knock(c: Auto, vx: number, vz: number, spin: number) {
-    const k = c.heavy || c.bus ? 0.5 : c.bike ? 1.15 : 1, was = c.doing; if (was === 'drive' || was === 'turn' || was === 'free') { c.hitX = c.sn * c.speed; c.hitZ = c.cs * c.speed; }
+    const k = c.heavy || c.bus ? 0.5 : c.bike ? 1.15 : 1, was = c.doing; if (was === 'led') { c.hitX += vx * k; c.hitZ += vz * k; c.spin += spin * k; return; } if (was === 'drive' || was === 'turn' || was === 'free') { c.hitX = c.sn * c.speed; c.hitZ = c.cs * c.speed; }
     const f = Math.hypot(vx, vz) * k; if (was !== 'hit' && f < 0.9 && was !== 'parked') { // only a kiss: he stops, horn, and carries on
       c.speed *= 0.3; c.hitX = c.hitZ = 0; c.waitT = 0; if (c.back <= 0 && was === 'drive') { c.leave = 0; c.hardT = 1; c.angry = Math.min(1, c.angry + 0.2); if (c.honkT <= 0) { S.honk(c); c.honkT = 4; } c.pauseT = 1.2; } return; }
     mind.release(c); c.doing = 'hit'; c.speed = 0; c.hitX += vx * k; c.hitZ += vz * k; const l = Math.hypot(c.hitX, c.hitZ), top = 16; if (l > top) { c.hitX *= top / l; c.hitZ *= top / l; } c.spin = clamp(c.spin + spin * k * 1.4, -2.6, 2.6); c.halt = null; c.dodge = null; c.doneT = 0; c.angry = 1; c.blk = null; c.why = '';
@@ -92,7 +92,7 @@ export function createMover(S: Sim, mind: Mind): Mover {
   function step(c: Auto, dt: number) {
     if (Math.abs(c.x - c.wx) + Math.abs(c.z - c.wz) > 1e-4) shift(c);
     if (c.doing === 'drive') drive(c, dt); else if (c.doing === 'hit') slide(c, dt);
-    else if (c.doing === 'dazed') { c.h.brake = true; c.waitT -= dt; if (c.waitT <= 0) { c.doing = 'turn'; c.stuck = 0; c.back = 0; } } else if (c.doing === 'turn') straighten(c, dt); else if (c.doing === 'parked') { c.h.brake = false; }
+    else if (c.doing === 'dazed') { c.h.brake = true; c.waitT -= dt; if (c.waitT <= 0) { c.doing = 'turn'; c.stuck = 0; c.back = 0; } } else if (c.doing === 'turn') straighten(c, dt); else if (c.doing === 'parked') { c.h.brake = false; } else if (c.doing === 'led') c.y = damp(c.y, Math.max(-0.1, W.groundY(c.x, c.z, c.y)), 12, dt);
     written(c);
   }
   return { step, knock, settle, pose, hits, deeper };
