@@ -63,6 +63,8 @@ node tools/reach.mjs                                    # no browser: is every b
 node tools/jobs.mjs charter race:late                   # free roam jobs at three places, to a good or a bad end: time, pay, stuck places
 node tools/prix.mjs 0.85 0.95                           # drives the night race at different levels of skill: places, times, bumps; SHOT=dir takes pictures
 node tools/police.mjs 4                                   # a chase with a road block, then the captain on foot: standing, jogging, sprinting
+node tools/trailer/rec.mjs OUT/full [shot,shot]             # films the trailer's shots frame by frame (--test: a quick look, --stills: 4K pictures)
+node tools/trailer/sound.mjs OUT/snd                        # songs, engine and other sounds as files; then python tools/trailer/cut.py OUT cuts tools/trailer/edit.txt (needs numpy, ffmpeg)
 node tools/films.mjs OUTDIR 106,133 [--phone] [--ui]    # pictures of the title films, three moments of every shot
 node tools/play.mjs URL OUTDIR desk|land|port        # plays like a person, keys or touches only, through every screen; also on the live site
 node tools/tour.mjs out.png "q=high&hour=9.5" 133:3300 147:2100   # pictures along the routes
