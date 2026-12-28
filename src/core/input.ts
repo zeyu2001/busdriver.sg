@@ -36,6 +36,12 @@ const NAV: Record<string, Nav> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 
 const PAD: Record<number, Action> = { 0: 'door', 2: 'use', 3: 'camera', 4: 'indL', 5: 'indR', 8: 'map', 9: 'pause', 10: 'horn', 11: 'photo', 12: 'lights', 13: 'kneel', 14: 'radio', 15: 'radio' };
 const PADWALK: Record<number, Action> = { 0: 'jump', 2: 'use', 3: 'camera', 8: 'map', 9: 'pause', 11: 'photo' };
 const PADMENU: Record<number, Action | Nav> = { 0: 'ok', 1: 'back', 8: 'map', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+// A wheel is not a 'standard' pad: the browser hands over its axes and buttons in the maker's own order. These numbers are for the Logitech G29.
+// Pedals rest at +1 and read -1 when floored. Axis numbers differ per browser and system: check yours on a gamepad tester and change them here.
+const WHEEL = { id: /046d.*(c24f|c260)|G29/i, steer: 0, gas: 2, brake: 5, handbrake: 1 };
+const WHEELPAD: Record<number, Action> = { 0: 'door', 2: 'use', 3: 'camera', 4: 'indR', 5: 'indL', 6: 'horn', 7: 'lights', 8: 'map', 9: 'pause', 10: 'radio', 11: 'photo' };
+const WHEELWALK: Record<number, Action> = { 0: 'jump', 2: 'use', 3: 'camera', 8: 'map', 9: 'pause' };
+const WHEELMENU: Record<number, Action | Nav> = { 0: 'ok', 2: 'back', 8: 'map', 9: 'pause' };
 const dead = (v: number, p = 1.5) => { const a = Math.abs(v); return a < 0.12 ? 0 : Math.sign(v) * Math.pow((a - 0.12) / 0.88, p); };
 const toward = (v: number, t: number, step: number) => (v < t ? Math.min(t, v + step) : Math.max(t, v - step));
 
@@ -43,6 +49,7 @@ export function createInput(root: HTMLElement): Input {
   const down = new Set<string>(), hold = new Map<Action, number>(); // hold counts sources, so key + touch together still release right
   let queue = new Set<Action>(), fresh = new Set<Action>(), mode: Mode = 'title', grab: ((k: Action | Nav) => void) | null = null;
   let mx = 0, my = 0, drag = false, locked = false, unlocking = false, invert = 1, padWas: boolean[] = [], navAt = 0, navWas = '';
+  const pedalMoved: boolean[] = []; // the browser reports a pedal as 0 (half way) until it has really read it: it counts from then on
   const playing = () => (mode === 'drive' || mode === 'walk') && !grab && me.enabled;
 
   const root0 = document.documentElement, ring = (on: boolean) => root0.toggleAttribute('data-nav', on); // focus ring only for people who steer the menus without a pointer
@@ -90,23 +97,28 @@ export function createInput(root: HTMLElement): Input {
   function pollPad(dt: number) {
     const o = { active: me.device === 'pad', lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, lt: 0, b: false, run: false };
     if (!padSeen) return { ...o, active: false }; // asking the browser costs up to a millisecond, so wait for its first sign of a pad
-    let p: Gamepad | null = null; for (const g of navigator.getGamepads()) if (g?.connected && g.mapping === 'standard') { p = g; break; }
+    let p: Gamepad | null = null; for (const g of navigator.getGamepads()) if (g?.connected && (g.mapping === 'standard' || WHEEL.id.test(g.id))) { p = g; break; }
     if (!p) return { ...o, active: false };
     const btn = p.buttons.map((b) => b.pressed || b.value > 0.5), ax = p.axes;
-    if (btn.some(Boolean) || ax.some((v) => Math.abs(v) > 0.35)) { setDevice('pad'); ring(true); o.active = true; }
-    const map: Record<number, Action | Nav> = grab ? PADMENU : mode === 'walk' ? PADWALK : PAD;
+    const wheel = p.mapping !== 'standard';
+    const pedal = (i: number) => { const v = ax[i] ?? 0; if (v !== 0) pedalMoved[i] = true; return pedalMoved[i] ? clamp((1 - v) / 2, 0, 1) : 0; };
+    const turn = wheel ? clamp(ax[WHEEL.steer] ?? 0, -1, 1) : 0, gas = wheel ? pedal(WHEEL.gas) : 0, stop = wheel ? pedal(WHEEL.brake) : 0;
+    // a wheel's pedals sit at +1 all day, so only a press, a pedal or a turned rim counts as using it
+    if (btn.some(Boolean) || (wheel ? gas > 0.1 || stop > 0.1 || Math.abs(turn) > 0.05 : ax.some((v) => Math.abs(v) > 0.35))) { setDevice('pad'); ring(true); o.active = true; }
+    const map: Record<number, Action | Nav> = wheel ? (grab ? WHEELMENU : mode === 'walk' ? WHEELWALK : WHEELPAD) : grab ? PADMENU : mode === 'walk' ? PADWALK : PAD;
     btn.forEach((v, i) => {
       if (v === !!padWas[i]) return; const a = map[i]; if (!a) return;
       if (grab) { if (v) grab(a); return; }
-      setHeld(a as Action, v); if (v && !(mode === 'title' || mode === 'results')) { press(a as Action); if (i === 14) me.radioDir = -1; }
+      setHeld(a as Action, v); if (v && !(mode === 'title' || mode === 'results')) { press(a as Action); if (i === 14 && !wheel) me.radioDir = -1; }
     });
     padWas = btn;
-    if (grab) { // stick moves the focus, with repeat
-      const dir = ax[1] < -0.5 ? 'up' : ax[1] > 0.5 ? 'down' : ax[0] < -0.5 ? 'left' : ax[0] > 0.5 ? 'right' : ''; navAt -= dt;
+    if (grab) { // stick moves the focus, with repeat (not on a wheel: its axes are the rim and the pedals)
+      const dir = wheel ? '' : ax[1] < -0.5 ? 'up' : ax[1] > 0.5 ? 'down' : ax[0] < -0.5 ? 'left' : ax[0] > 0.5 ? 'right' : ''; navAt -= dt;
       if (dir && (dir !== navWas || navAt <= 0)) { grab(dir); navAt = dir !== navWas ? 0.4 : 0.13; } navWas = dir;
       return { ...o, active: false };
     }
     if (!o.active || !playing()) return { ...o, active: false };
+    if (wheel) { if (mode === 'drive') { o.lx = turn; o.rt = gas; o.lt = stop; o.b = !!btn[WHEEL.handbrake]; } return o; } // no dead zone: the rim is the steering, one to one. On foot the keys walk.
     o.lx = dead(ax[0]); o.ly = dead(ax[1], 1.2); o.rx = dead(ax[2] ?? 0, 1.8); o.ry = dead(ax[3] ?? 0, 1.8); o.rt = mode === 'drive' ? p.buttons[7]?.value ?? 0 : 0; o.lt = mode === 'drive' ? p.buttons[6]?.value ?? 0 : 0; o.b = !!btn[1]; o.run = !!btn[10] || !!btn[7];
     return o;
   }
